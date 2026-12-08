@@ -38,13 +38,69 @@
     .db-status {
       font-size: 12px;
       color: #5f6368;
-      margin-bottom: 14px;
+      margin-bottom: 10px;
       padding: 6px 12px;
       background: #f8f9fa;
       border-radius: 20px;
       display: inline-block;
     }
     .db-status.err { background: #fce8e6; color: #c5221f; }
+
+    /* แถบสถานะคิวส่งข้อมูลแบบชุด */
+    .queue-panel {
+      background: #f8f9fa;
+      border: 1px solid #dadce0;
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 14px;
+      text-align: left;
+      font-size: 13px;
+    }
+    .queue-panel.has-pending {
+      background: #fef7e0;
+      border-color: #f29900;
+    }
+    .queue-panel.has-error {
+      background: #fce8e6;
+      border-color: #d93025;
+    }
+    .queue-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .queue-counts { font-weight: 500; color: #202124; }
+    .queue-sub { font-size: 11px; color: #5f6368; margin-top: 4px; }
+    .queue-actions {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .btn-flush {
+      flex: 1;
+      padding: 7px 10px;
+      font-size: 12px;
+      border-radius: 6px;
+      background: #f29900;
+      color: #ffffff;
+      border: none;
+      cursor: pointer;
+    }
+    .btn-flush:hover { background: #e37400; }
+    .btn-reset-local {
+      width: auto;
+      padding: 7px 10px;
+      font-size: 12px;
+      border-radius: 6px;
+      background: #e8eaed;
+      color: #3c4043;
+      border: none;
+      cursor: pointer;
+    }
+    .btn-reset-local:hover { background: #dadce0; }
+
     input[type="text"] {
       width: 100%;
       padding: 14px;
@@ -146,7 +202,6 @@
       height: 100% !important;
       object-fit: cover !important;
     }
-    /* กรอบเล็งแบบ CSS (ไม่ตัดเฟรมภาพของไลบรารี) */
     .qr-aim-overlay {
       position: absolute;
       inset: 0;
@@ -184,13 +239,13 @@
     }
     .qr-status-pill {
       color: #ffffff;
-      background: rgba(32, 33, 36, 0.72);
+      background: rgba(32, 33, 36, 0.78);
       padding: 6px 11px;
       border-radius: 20px;
       font-size: 12px;
       font-weight: 500;
       white-space: nowrap;
-      border: 1px solid rgba(255,255,255,0.22);
+      border: 1px solid rgba(255,255,255,0.25);
     }
     .qr-top-actions { display: flex; gap: 8px; align-items: center; }
     .qr-ctrl-btn {
@@ -266,6 +321,22 @@
     <h2>ระบบสแกนเช็คชื่อ<br>กิจกรรมหน้าเสาธง</h2>
     <div id="dbStatus" class="db-status">⏳ กำลังโหลดรายชื่อนักเรียน...</div>
 
+    <!-- แถบติดตามสถานะการบันทึกเป็นชุด (Batch Queue) -->
+    <div id="queuePanel" class="queue-panel">
+      <div class="queue-row">
+        <div id="queueCounts" class="queue-counts">✅ ส่งเข้าชีทแล้ว: 0 | ⏳ รอส่ง: 0</div>
+      </div>
+      <div id="queueSub" class="queue-sub">โหมดบันทึกเป็นชุดอัตโนมัติ (ส่งทุก 5 คน หรือเมื่อหยุดสแกน 3.5 วิ)</div>
+      <div class="queue-actions">
+        <button type="button" id="flushNowBtn" class="btn-flush" onclick="flushScanQueue(true)" style="display: none;">
+          📤 ส่งข้อมูลค้างส่งทันที
+        </button>
+        <button type="button" class="btn-reset-local" onclick="resetTodayLocalHistory()">
+          🔄 ล้างประวัติสแกนวันนี้ในเครื่อง
+        </button>
+      </div>
+    </div>
+
     <input type="text" id="qrInput" placeholder="สแกนรหัสหรือพิมพ์ที่นี่..." autofocus>
     <button type="button" onclick="handleManualSaveClick()">💾 บันทึกข้อมูล</button>
 
@@ -304,7 +375,6 @@
     <div class="qr-camera-stage">
       <div id="qr-reader"></div>
 
-      <!-- กรอบเล็งกลางจอแบบ CSS -->
       <div class="qr-aim-overlay">
         <div id="qrAimBox" class="qr-aim-box"></div>
       </div>
@@ -353,11 +423,28 @@
   </div>
 
   <script>
-    // ================== ตั้งค่า URL Web App ของ Google Apps Script ==================
+    // ================== ตั้งค่า URL Web App และพารามิเตอร์ Batch ==================
     const GAS_API_URL = "https://script.google.com/macros/s/AKfycby_viWHAUinPqVIxt0zSA7vGy0Bvq0u-4aNZ6AgOX05kWGlAszQ4Yu3ItcIlixij_kryQ/exec";
     const IS_GAS = (typeof google !== "undefined" && google.script && google.script.run);
 
+    const BATCH_SIZE = 5;            // ส่งเข้า Sheet ทันทีเมื่อครบ 5 คน
+    const BATCH_MAX_PER_REQ = 25;    // จำนวนสูงสุดต่อ 1 รอบการส่ง
+    const BATCH_DELAY_MS = 3500;     // ส่งอัตโนมัติเมื่อหยุดสแกนครบ 3.5 วินาที
+    const RETRY_DELAY_MS = 5000;     // ลองส่งใหม่อัตโนมัติทุก 5 วินาทีหากเน็ตขัดข้อง
+
+    const QUEUE_STORAGE_KEY = "wpt_scan_queue_v2";
+    const TODAY_STATE_KEY = "wpt_today_scanned_v2";
+
     let studentMap = {};
+    let scanQueue = [];
+    let todayState = { dateKey: "", scannedIds: {}, syncedCount: 0 };
+
+    let isFlushing = false;
+    let lastFlushError = "";
+    let batchTimer = null;
+    let retryTimer = null;
+    let speakAfterNextFlush = false;
+
     let html5QrCode = null;
     let isCameraRunning = false;
     let activeVideoTrack = null;
@@ -368,7 +455,6 @@
 
     let lastScannedCode = "";
     let lastScannedTime = 0;
-    let activeScanStudentName = "";
     let toastTimer = null;
     let sharedAudioCtx = null;
 
@@ -386,19 +472,131 @@
 
     window.onload = function() {
       setupNavLinks();
+      loadPersistedQueueState();
       loadStudentMap();
       if ("speechSynthesis" in window) {
         window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
         window.speechSynthesis.getVoices();
       }
+      // หากมีคิวค้างส่งจากรอบก่อนหน้า ให้ดันส่งเข้า Sheet ทันที
+      if (scanQueue.length > 0) {
+        flushScanQueue(false);
+      }
     };
 
-    // ปิดกล้องอัตโนมัติเมื่อผู้ใช้สลับออกจากแอปบนหน้าจอโฮม ป้องกันกล้องค้างเมื่อกลับมา
-    document.addEventListener("visibilitychange", () => {
-      if (document.hidden && isCameraRunning) {
-        closeFullscreenScanner();
+    // เตือนหากมีคิวรอส่งอยู่แล้วผู้ใช้กำลังจะปิดหน้าเว็บ
+    window.addEventListener("beforeunload", (e) => {
+      if (scanQueue.length > 0) {
+        e.preventDefault();
+        e.returnValue = "";
       }
     });
+
+    // เมื่อสลับแท็บหรือพับหน้าจอ ให้ดันคิวค้างส่งทันทีและปิดกล้องป้องกันค้าง
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        if (scanQueue.length > 0) flushScanQueue(false);
+        if (isCameraRunning) closeFullscreenScanner();
+      }
+    });
+
+    // เมื่ออินเทอร์เน็ตกลับมาออนไลน์ ให้ส่งคิวที่ค้างอยู่ทันที
+    window.addEventListener("online", () => {
+      if (scanQueue.length > 0) flushScanQueue(false);
+    });
+
+    function getTodayDateKey() {
+      const now = new Date();
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, "0");
+      const dd = String(now.getDate()).padStart(2, "0");
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function loadPersistedQueueState() {
+      const todayKey = getTodayDateKey();
+      try {
+        const rawQueue = localStorage.getItem(QUEUE_STORAGE_KEY);
+        scanQueue = rawQueue ? JSON.parse(rawQueue) : [];
+        if (!Array.isArray(scanQueue)) scanQueue = [];
+      } catch (e) {
+        scanQueue = [];
+      }
+
+      try {
+        const rawState = localStorage.getItem(TODAY_STATE_KEY);
+        const parsed = rawState ? JSON.parse(rawState) : null;
+        if (parsed && parsed.dateKey === todayKey) {
+          todayState = {
+            dateKey: todayKey,
+            scannedIds: parsed.scannedIds || {},
+            syncedCount: Number(parsed.syncedCount) || 0
+          };
+        } else {
+          todayState = { dateKey: todayKey, scannedIds: {}, syncedCount: 0 };
+          saveTodayState();
+        }
+      } catch (e) {
+        todayState = { dateKey: todayKey, scannedIds: {}, syncedCount: 0 };
+      }
+
+      updateQueueUI();
+    }
+
+    function saveQueueToStorage() {
+      try { localStorage.setItem(QUEUE_STORAGE_KEY, JSON.stringify(scanQueue)); } catch (e) {}
+    }
+
+    function saveTodayState() {
+      try { localStorage.setItem(TODAY_STATE_KEY, JSON.stringify(todayState)); } catch (e) {}
+    }
+
+    function resetTodayLocalHistory() {
+      if (scanQueue.length > 0) {
+        alert("ยังมีข้อมูลค้างส่งอยู่ " + scanQueue.length + " คน กรุณากดส่งข้อมูลให้เสร็จก่อนล้างประวัติในเครื่อง");
+        return;
+      }
+      if (!confirm("ล้างประวัติการสแกนวันนี้บนเครื่องนี้ (ข้อมูลใน Google Sheet จะไม่ถูกลบ) เพื่อให้สามารถสแกนซ้ำได้?")) {
+        return;
+      }
+      todayState = { dateKey: getTodayDateKey(), scannedIds: {}, syncedCount: 0 };
+      saveTodayState();
+      updateQueueUI();
+    }
+
+    function updateQueueUI() {
+      const panel = document.getElementById("queuePanel");
+      const countsEl = document.getElementById("queueCounts");
+      const subEl = document.getElementById("queueSub");
+      const flushBtn = document.getElementById("flushNowBtn");
+
+      const pending = scanQueue.length;
+      const synced = todayState.syncedCount;
+
+      countsEl.textContent = `✅ ส่งเข้าชีทแล้ว: ${synced} | ⏳ รอส่ง: ${pending}`;
+      panel.classList.remove("has-pending", "has-error");
+
+      if (isFlushing) {
+        panel.classList.add("has-pending");
+        subEl.textContent = `⏳ กำลังบันทึกชุดข้อมูลลง Google Sheet...`;
+        flushBtn.style.display = "none";
+      } else if (lastFlushError && pending > 0) {
+        panel.classList.add("has-error");
+        subEl.textContent = `⚠️ ส่งไม่สำเร็จ (${lastFlushError}) — จะลองใหม่ใน 5 วิ`;
+        flushBtn.style.display = "inline-block";
+        flushBtn.textContent = `📤 ส่งค้างส่งทันที (${pending} คน)`;
+      } else if (pending > 0) {
+        panel.classList.add("has-pending");
+        subEl.textContent = `รอรวมชุด (ครบ ${BATCH_SIZE} คน หรือหยุดสแกน 3.5 วิ จะส่งทันที)`;
+        flushBtn.style.display = "inline-block";
+        flushBtn.textContent = `📤 ส่งตอนนี้เลย (${pending} คน)`;
+      } else {
+        subEl.textContent = `โหมดบันทึกเป็นชุดอัตโนมัติ (ส่งทุก ${BATCH_SIZE} คน หรือเมื่อหยุดสแกน 3.5 วิ)`;
+        flushBtn.style.display = "none";
+      }
+
+      updateCamDbBadge();
+    }
 
     function setupNavLinks() {
       const navEl = document.getElementById("navLinks");
@@ -419,12 +617,8 @@
     function ensureAudioUnlocked() {
       try {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!sharedAudioCtx && AudioCtx) {
-          sharedAudioCtx = new AudioCtx();
-        }
-        if (sharedAudioCtx && sharedAudioCtx.state === "suspended") {
-          sharedAudioCtx.resume();
-        }
+        if (!sharedAudioCtx && AudioCtx) sharedAudioCtx = new AudioCtx();
+        if (sharedAudioCtx && sharedAudioCtx.state === "suspended") sharedAudioCtx.resume();
       } catch (e) {}
     }
 
@@ -444,6 +638,12 @@
           gain.gain.setValueAtTime(0.18, now);
           osc.start(now);
           osc.stop(now + 0.25);
+        } else if (type === "warn") {
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(620, now);
+          gain.gain.setValueAtTime(0.16, now);
+          osc.start(now);
+          osc.stop(now + 0.16);
         } else {
           osc.type = "sine";
           osc.frequency.setValueAtTime(1050, now);
@@ -485,7 +685,15 @@
       const count = Object.keys(studentMap).length;
       const badge = document.getElementById("camDbBadge");
       if (!badge) return;
-      badge.textContent = count > 0 ? `🟢 พร้อมสแกน (${count} คน)` : "⚠️ ยังไม่มีข้อมูลนักเรียน";
+      if (count === 0) {
+        badge.textContent = "⚠️ ยังไม่มีข้อมูลนักเรียน";
+        return;
+      }
+      const pending = scanQueue.length;
+      const synced = todayState.syncedCount;
+      badge.textContent = isFlushing
+        ? `⏳ กำลังส่ง (${pending}) | ส่งแล้ว ${synced}`
+        : `✅ ส่งแล้ว ${synced} | รอส่ง ${pending}`;
     }
 
     // ==================== โหลดฐานข้อมูลนักเรียน ====================
@@ -570,7 +778,7 @@
       const box = document.getElementById("qrAimBox");
       if (!box) return;
       box.classList.add("scanned");
-      setTimeout(() => box.classList.remove("scanned"), 300);
+      setTimeout(() => box.classList.remove("scanned"), 280);
     }
 
     function showFullscreenToast(statusMsg, nameMsg, subMsg, type) {
@@ -583,15 +791,23 @@
       if (toastTimer) clearTimeout(toastTimer);
       toastTimer = setTimeout(() => {
         toast.classList.remove("show");
-      }, 3500);
+      }, 3000);
     }
 
+    // ==================== เพิ่มรายการเข้าคิวแบบชุด (Batch Enqueue) ====================
     function sendData(directCode, speakOnSave = false) {
       const val = (typeof directCode === "string" ? directCode : input.value).trim();
       if (!val) return;
 
       input.value = "";
       if (!isCameraRunning) input.focus();
+
+      // รีเซ็ตสถานะวันใหม่หากข้ามเที่ยงคืน
+      const todayKey = getTodayDateKey();
+      if (todayState.dateKey !== todayKey) {
+        todayState = { dateKey: todayKey, scannedIds: {}, syncedCount: 0 };
+        saveTodayState();
+      }
 
       if (Object.keys(studentMap).length === 0) {
         playBeep("error");
@@ -607,85 +823,151 @@
       }
 
       const studentInfo = findStudentByCode(val);
-
       if (!studentInfo) {
         playBeep("error");
         resArea.className = "error";
         statusText.innerHTML = "❌ ไม่สำเร็จ";
         nameText.textContent = "ไม่พบข้อมูลรหัส: " + val;
         noText.textContent = "";
-
         if (isCameraRunning) {
           showFullscreenToast("❌ ไม่พบข้อมูลในระบบ", "รหัส: " + val, "กรุณาตรวจสอบ QR Code อีกครั้ง", "err");
         }
         return;
       }
 
+      const stuKey = String(studentInfo.studentId || val).trim();
+      const subText = `ชั้น ${studentInfo.className} | เลขที่ ${studentInfo.no} | รหัส ${studentInfo.studentId}`;
+
+      // เช็คกันสแกนซ้ำคนเดิมในวันเดียวกัน
+      if (todayState.scannedIds[stuKey]) {
+        playBeep("warn");
+        resArea.className = "pending";
+        statusText.innerHTML = "ℹ️ สแกนเช็คชื่อไปแล้ววันนี้";
+        nameText.textContent = studentInfo.name;
+        noText.textContent = "ชั้น: " + studentInfo.className + " เลขที่: " + studentInfo.no;
+        if (isCameraRunning) {
+          showFullscreenToast("ℹ️ สแกนไปแล้ววันนี้", studentInfo.name, subText, "pending");
+        }
+        return;
+      }
+
+      // เก็บลงคิว + localStorage ทันที (ไม่รอเน็ต)
       playBeep("success");
       flashAimBox();
 
-      const currentName = studentInfo.name;
-      activeScanStudentName = currentName;
-      const subText = `ชั้น ${studentInfo.className} | เลขที่ ${studentInfo.no} | รหัส ${studentInfo.studentId}`;
+      const scanRecord = {
+        clientId: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        scannedAtMs: Date.now(),
+        qrData: val,
+        studentInfo: {
+          no: studentInfo.no,
+          className: studentInfo.className,
+          studentId: studentInfo.studentId,
+          name: studentInfo.name
+        }
+      };
 
-      resArea.className = "pending";
-      statusText.innerHTML = "⏳ อ่านรหัสสำเร็จ (กำลังบันทึกลง Google Sheet...)";
-      nameText.textContent = currentName;
+      todayState.scannedIds[stuKey] = true;
+      scanQueue.push(scanRecord);
+      saveTodayState();
+      saveQueueToStorage();
+
+      if (speakOnSave) speakAfterNextFlush = true;
+
+      resArea.className = "success";
+      statusText.innerHTML = `✅ รับข้อมูลแล้ว (คิวรอส่งชุดละ ${scanQueue.length}/${BATCH_SIZE} คน)`;
+      nameText.textContent = studentInfo.name;
       noText.textContent = "ชั้น: " + studentInfo.className + " เลขที่: " + studentInfo.no;
 
       if (isCameraRunning) {
-        showFullscreenToast("⏳ อ่านรหัสสำเร็จ (กำลังบันทึกลง Sheet...)", currentName, subText, "pending");
+        showFullscreenToast(
+          `✅ สแกนสำเร็จ! (คิวรอส่ง ${scanQueue.length} คน)`,
+          studentInfo.name,
+          subText,
+          "ok"
+        );
       }
 
-      saveScanToBackend(val, studentInfo)
-        .then(res => {
-          if (res && res.status === "success") {
-            if (nameText.textContent === currentName) {
-              resArea.className = "success";
-              statusText.innerHTML = "✅ บันทึกสำเร็จและซิงค์แล้ว";
-            }
-            if (isCameraRunning && activeScanStudentName === currentName) {
-              showFullscreenToast("✅ บันทึกลง Google Sheet สำเร็จ!", currentName, subText, "ok");
-            }
-            if (speakOnSave) {
-              speakThai("บันทึกสำเร็จเรียบร้อย");
-            }
-          } else {
-            const errMsg = (res && res.message) ? res.message : "กรุณาสแกนซ้ำอีกครั้ง";
-            if (nameText.textContent === currentName) {
-              resArea.className = "error";
-              statusText.innerHTML = "❌ บันทึกข้อมูลลงชีตล้มเหลว";
-              nameText.textContent = errMsg;
-            }
-            if (isCameraRunning) {
-              playBeep("error");
-              showFullscreenToast("❌ บันทึกลง Sheet ไม่สำเร็จ", currentName, errMsg, "err");
-            }
-          }
-        })
-        .catch(() => {
-          if (nameText.textContent === currentName) {
-            resArea.className = "error";
-            statusText.innerHTML = "❌ การเชื่อมต่อขัดข้อง";
-            nameText.textContent = "กรุณาสแกนรหัสนี้ใหม่อีกครั้ง";
-          }
-          if (isCameraRunning) {
-            playBeep("error");
-            showFullscreenToast("❌ ส่งข้อมูลไป Google Sheet ไม่สำเร็จ", currentName, "ตรวจสอบอินเทอร์เน็ตหรือลิงก์ GAS_API_URL", "err");
-          }
-        });
+      updateQueueUI();
+      scheduleBatchFlush();
     }
 
-    async function saveScanToBackend(qrData, studentInfo) {
+    function scheduleBatchFlush() {
+      if (batchTimer) clearTimeout(batchTimer);
+      if (scanQueue.length >= BATCH_SIZE) {
+        flushScanQueue(false);
+      } else if (scanQueue.length > 0) {
+        batchTimer = setTimeout(() => flushScanQueue(false), BATCH_DELAY_MS);
+      }
+    }
+
+    // ==================== ส่งข้อมูลชุดเดียวต่อครั้ง (Single-Flight Batch Flush) ====================
+    async function flushScanQueue(isManualTrigger = false) {
+      if (isFlushing || scanQueue.length === 0) return;
+
+      if (batchTimer) { clearTimeout(batchTimer); batchTimer = null; }
+      if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
+
+      isFlushing = true;
+      lastFlushError = "";
+      updateQueueUI();
+
+      // ดึงชุดข้อมูลไปส่งสูงสุด BATCH_MAX_PER_REQ รายการต่อรอบ
+      const batchToSend = scanQueue.slice(0, BATCH_MAX_PER_REQ);
+      const sentIds = new Set(batchToSend.map(item => item.clientId));
+      let flushSucceeded = false;
+
+      try {
+        const res = await saveBatchScanToBackend(batchToSend);
+
+        if (res && res.status === "success") {
+          flushSucceeded = true;
+          // ลบเฉพาะรายการที่ส่งสำเร็จออกจากคิว (ไม่กระทบรายการใหม่ที่เพิ่งสแกนเข้ามาระหว่างส่ง)
+          scanQueue = scanQueue.filter(item => !sentIds.has(item.clientId));
+          todayState.syncedCount += batchToSend.length;
+          saveQueueToStorage();
+          saveTodayState();
+
+          if (resArea.className && nameText.textContent) {
+            resArea.className = "success";
+            statusText.innerHTML = `✅ บันทึกลง Google Sheet แล้ว (${batchToSend.length} คน)`;
+          }
+
+          if (speakAfterNextFlush || isManualTrigger) {
+            speakAfterNextFlush = false;
+            speakThai("บันทึกสำเร็จเรียบร้อย");
+          }
+        } else {
+          lastFlushError = (res && res.message) ? res.message : "เซิร์ฟเวอร์ตอบกลับผิดพลาด";
+        }
+      } catch (err) {
+        lastFlushError = "เครือข่ายขัดข้อง";
+      } finally {
+        isFlushing = false;
+        updateQueueUI();
+
+        if (scanQueue.length > 0) {
+          if (flushSucceeded) {
+            // หากยังมีคิวใหม่สแกนเข้ามาเพิ่มระหว่างส่ง ให้ส่งต่อตามเงื่อนไข
+            scheduleBatchFlush();
+          } else {
+            // หากล้มเหลว ให้รอ RETRY_DELAY_MS แล้วลองส่งใหม่อัตโนมัติ
+            retryTimer = setTimeout(() => flushScanQueue(false), RETRY_DELAY_MS);
+          }
+        }
+      }
+    }
+
+    async function saveBatchScanToBackend(scansArray) {
       if (IS_GAS) {
         return new Promise((resolve, reject) => {
-          google.script.run.withSuccessHandler(resolve).withFailureHandler(reject).saveData(qrData, studentInfo);
+          google.script.run.withSuccessHandler(resolve).withFailureHandler(reject).saveBatchData(scansArray);
         });
       }
       const res = await fetch(GAS_API_URL, {
         method: "POST",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({ action: "saveScan", qrData, studentInfo }),
+        body: JSON.stringify({ action: "saveBatchScan", scans: scansArray }),
         redirect: "follow"
       });
       return res.json();
@@ -714,16 +996,12 @@
           html5QrCode = new Html5Qrcode("qr-reader");
         }
 
-        // ไม่ใส่ qrbox เพื่อให้ถอดรหัสเต็มเฟรมภาพ 100% แก้ปัญหาสแกนไม่ติดในโหมดหน้าจอโฮม
-        const config = {
-          fps: 12,
-          disableFlip: false
-        };
+        const config = { fps: 12, disableFlip: false };
 
         const onSuccess = (decodedText) => {
           const code = decodedText.trim();
           const now = Date.now();
-          if (code === lastScannedCode && (now - lastScannedTime) < 3000) return;
+          if (code === lastScannedCode && (now - lastScannedTime) < 2500) return;
           lastScannedCode = code;
           lastScannedTime = now;
           sendData(code, false);
@@ -770,7 +1048,6 @@
       const videoEl = document.querySelector("#qr-reader video");
       if (!videoEl || !videoEl.srcObject) return;
 
-      // บังคับ playsinline เพื่อให้กล้องเล่นต่อเนื่องในโหมด Add to Home Screen (iOS / Android)
       videoEl.setAttribute("playsinline", "true");
       videoEl.setAttribute("webkit-playsinline", "true");
       videoEl.muted = true;
@@ -844,9 +1121,7 @@
 
     async function closeFullscreenScanner() {
       if (activeVideoTrack && isTorchOn) {
-        try {
-          await activeVideoTrack.applyConstraints({ advanced: [{ torch: false }] });
-        } catch (e) {}
+        try { await activeVideoTrack.applyConstraints({ advanced: [{ torch: false }] }); } catch (e) {}
       }
       if (html5QrCode && isCameraRunning) {
         try {
@@ -862,6 +1137,11 @@
       modal.classList.remove("open");
       modal.setAttribute("aria-hidden", "true");
       document.body.style.overflow = "";
+
+      // ปิดกล้องแล้วดันข้อมูลที่ค้างในคิวส่งเข้า Google Sheet ทันที
+      if (scanQueue.length > 0) {
+        flushScanQueue(false);
+      }
     }
 
     // ==================== ซิงค์ข้อมูลไปเว็บโรงเรียนทั้งห้อง ====================
@@ -870,8 +1150,36 @@
       unlockSpeech();
 
       syncBtn.disabled = true;
-      syncBtn.textContent = "⏳ กำลังซิงค์ข้อมูลไปเว็บโรงเรียน...";
       syncArea.className = "pending";
+
+      // 1. ดันคิวที่ค้างส่งทั้งหมดเข้า Google Sheet ให้ครบก่อนซิงค์เว็บโรงเรียน
+      if (scanQueue.length > 0 || isFlushing) {
+        syncBtn.textContent = "⏳ กำลังส่งข้อมูลค้างเข้า Sheet ก่อนซิงค์...";
+        syncTitle.textContent = "⏳ กำลังบันทึกข้อมูลค้างส่งลง Google Sheet...";
+        syncDetail.textContent = "รอให้ข้อมูลทุกคนเข้าชีทครบถ้วนก่อนซิงค์ไปเว็บโรงเรียน";
+
+        let guard = 0;
+        while ((scanQueue.length > 0 || isFlushing) && guard < 15) {
+          if (!isFlushing && scanQueue.length > 0) {
+            await flushScanQueue(false);
+          } else {
+            await new Promise(r => setTimeout(r, 600));
+          }
+          guard++;
+        }
+
+        if (scanQueue.length > 0) {
+          syncArea.className = "error";
+          syncTitle.textContent = "❌ ยังมีข้อมูลค้างส่งเข้า Google Sheet";
+          syncDetail.textContent = `เหลือค้างส่ง ${scanQueue.length} คน กรุณากดปุ่ม "ส่งข้อมูลค้างส่งทันที" ก่อนซิงค์เว็บโรงเรียน`;
+          syncBtn.disabled = false;
+          syncBtn.textContent = "🌐 ซิงค์เช็คชื่อวันนี้ไปเว็บโรงเรียน (ทั้งห้อง)";
+          return;
+        }
+      }
+
+      // 2. ซิงค์ข้อมูลทั้งห้องจากชีท Class ไปยังเว็บโรงเรียน
+      syncBtn.textContent = "⏳ กำลังซิงค์ข้อมูลไปเว็บโรงเรียน...";
       syncTitle.textContent = "⏳ กำลังเช็คชื่อเปิดวันและซิงค์ข้อมูลทั้งห้อง...";
       syncDetail.textContent = "กรุณารอสักครู่ (ใช้เวลาประมาณ 5-15 วินาที)";
 
