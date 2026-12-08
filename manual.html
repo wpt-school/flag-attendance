@@ -10,7 +10,8 @@
   <meta name="theme-color" content="#1a73e8">
   <title>ระบบเช็คชื่อด้วยตนเอง (Manual) - กิจกรรมหน้าเสาธง</title>
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600&display=swap" rel="stylesheet">
-  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <!-- ใช้ jsQR แทน html5-qrcode เพื่อแก้ปัญหากล้องไม่สแกนเมื่อเพิ่มลงหน้าจอโฮม (iOS/Android PWA) -->
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
   <style>
     body {
       font-family: 'Prompt', sans-serif;
@@ -230,7 +231,7 @@
     }
     .footer { margin-top: 20px; font-size: 11px; color: #70757a; text-align: center; }
 
-    /* ==================== หน้าต่างสแกน QR Code แบบเต็มจอ ==================== */
+    /* ==================== หน้าต่างสแกน QR Code แบบเต็มจอ (PWA Native Video) ==================== */
     .qr-fullscreen-modal {
       display: none;
       position: fixed;
@@ -252,17 +253,13 @@
       overflow: hidden;
       background: #000;
     }
-    #manual-qr-reader {
-      width: 100% !important;
-      height: 100% !important;
-      border: none !important;
+    #manualQrVideo {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      background: #000;
     }
-    #manual-qr-reader video {
-      width: 100% !important;
-      height: 100% !important;
-      object-fit: cover !important;
-    }
-    /* กรอบเล็งแบบ CSS (ไม่ตัดเฟรมภาพของไลบรารี) */
     .qr-aim-overlay {
       position: absolute;
       inset: 0;
@@ -273,12 +270,12 @@
       pointer-events: none;
     }
     .qr-aim-box {
-      width: min(68vw, 250px);
-      height: min(68vw, 250px);
-      border: 3px solid rgba(255, 255, 255, 0.88);
+      width: min(68vw, 260px);
+      height: min(68vw, 260px);
+      border: 3px solid rgba(255, 255, 255, 0.9);
       border-radius: 18px;
-      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.35);
-      transition: border-color 0.15s ease, transform 0.15s ease;
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.38);
+      transition: border-color 0.12s ease, transform 0.12s ease;
     }
     .qr-aim-box.scanned {
       border-color: #34a853;
@@ -295,7 +292,7 @@
       justify-content: space-between;
       align-items: center;
       padding: calc(env(safe-area-inset-top, 0px) + 14px) 14px 20px 14px;
-      background: linear-gradient(to bottom, rgba(0,0,0,0.82), rgba(0,0,0,0));
+      background: linear-gradient(to bottom, rgba(0,0,0,0.84), rgba(0,0,0,0));
       gap: 8px;
     }
     .qr-counter-badge {
@@ -315,13 +312,13 @@
       font-size: 14px;
       font-weight: 500;
       border: 1px solid rgba(255,255,255,0.3);
-      background: rgba(32, 33, 36, 0.78);
+      background: rgba(32, 33, 36, 0.82);
       color: #ffffff;
       cursor: pointer;
       backdrop-filter: blur(6px);
     }
     .qr-ctrl-btn.torch-on { background: #f9ab00; color: #202124; border-color: #f9ab00; }
-    .qr-ctrl-btn.btn-close-cam { background: rgba(217, 48, 37, 0.92); border-color: rgba(217, 48, 37, 0.95); }
+    .qr-ctrl-btn.btn-close-cam { background: rgba(217, 48, 37, 0.94); border-color: rgba(217, 48, 37, 0.98); }
 
     .qr-scan-toast {
       position: absolute;
@@ -336,7 +333,7 @@
       opacity: 0;
       transform: translateY(-10px);
       pointer-events: none;
-      transition: opacity 0.2s ease, transform 0.2s ease;
+      transition: opacity 0.18s ease, transform 0.18s ease;
     }
     .qr-scan-toast.show { opacity: 1; transform: translateY(0); }
     .qr-scan-toast.ok { background: rgba(230, 244, 234, 0.97); border: 2px solid #1e8e3e; color: #137333; }
@@ -352,9 +349,15 @@
       left: 0;
       right: 0;
       z-index: 25;
-      padding: 18px 16px calc(env(safe-area-inset-bottom, 0px) + 22px) 16px;
-      background: linear-gradient(to top, rgba(0,0,0,0.88) 70%, rgba(0,0,0,0));
+      padding: 16px 16px calc(env(safe-area-inset-bottom, 0px) + 20px) 16px;
+      background: linear-gradient(to top, rgba(0,0,0,0.9) 72%, rgba(0,0,0,0));
       color: #ffffff;
+    }
+    .cam-engine-hint {
+      font-size: 12px;
+      color: #e8eaed;
+      text-align: center;
+      margin-bottom: 10px;
     }
     .zoom-header { display: flex; justify-content: space-between; align-items: center; font-size: 13px; margin-bottom: 8px; }
     .zoom-presets { display: flex; justify-content: center; gap: 8px; margin-bottom: 10px; }
@@ -389,7 +392,7 @@
           📷 เปิดกล้องสแกน QR Code เช็คชื่อ (เต็มจอ)
         </button>
         <div class="qr-input-row">
-          <input type="text" id="manualQrInput" placeholder="หรือยิงเครื่องสแกน USB / พิมพ์รหัสนักเรียน...">
+          <input type="text" id="manualQrInput" placeholder="หรือยิงเครื่องสแกน USB / พิมพ์รหัสนักเรียน..." autocomplete="off">
           <button type="button" onclick="handleManualInputScan()">เช็คมา</button>
         </div>
         <div id="scanFeedback" class="scan-feedback"></div>
@@ -430,14 +433,14 @@
 
   <!-- ==================== หน้าต่างกล้องสแกน QR Code เต็มจอ ==================== -->
   <div id="manualQrModal" class="qr-fullscreen-modal" aria-hidden="true">
-    <div class="qr-camera-stage">
-      <div id="manual-qr-reader"></div>
+    <div class="qr-camera-stage" onclick="handleManualCameraTap()">
+      <video id="manualQrVideo" autoplay playsinline webkit-playsinline muted></video>
 
       <div class="qr-aim-overlay">
         <div id="manualAimBox" class="qr-aim-box"></div>
       </div>
 
-      <div class="qr-top-bar">
+      <div class="qr-top-bar" onclick="event.stopPropagation()">
         <div id="camPresentBadge" class="qr-counter-badge">มา: 0 / 0</div>
         <div class="qr-top-actions">
           <button type="button" id="manualTorchBtn" class="qr-ctrl-btn" onclick="toggleManualTorch()">
@@ -455,7 +458,8 @@
         <div id="manualToastSub" class="qr-toast-sub"></div>
       </div>
 
-      <div class="qr-bottom-bar">
+      <div class="qr-bottom-bar" onclick="event.stopPropagation()">
+        <div id="manualCamHint" class="cam-engine-hint">⏳ กำลังเปิดกล้อง...</div>
         <div id="manualZoomControls">
           <div class="zoom-header">
             <span>🔍 ซูมกล้อง</span>
@@ -485,13 +489,32 @@
     const GAS_API_URL = "https://script.google.com/macros/s/AKfycby_viWHAUinPqVIxt0zSA7vGy0Bvq0u-4aNZ6AgOX05kWGlAszQ4Yu3ItcIlixij_kryQ/exec";
     const IS_GAS = (typeof google !== "undefined" && google.script && google.script.run);
 
+    const THAI_TO_EN_MAP = {
+      'ๅ':'1','/':'2','-':'3','ภ':'4','ถ':'5','ุ':'6','ึ':'7','ค':'8','ต':'9','จ':'0','ข':'-','ช':'=',
+      'ๆ':'q','ไ':'w','ำ':'e','พ':'r','ะ':'t','ั':'y','ี':'u','ร':'i','น':'o','ย':'p','บ':'[','ล':']',
+      'ฟ':'a','ห':'s','ก':'d','ด':'f','เ':'g','้':'h','่':'j','า':'k','ส':'l','ว':';','ง':"'",
+      'ผ':'z','ป':'x','แ':'c','อ':'v','ิ':'b','ื':'n','ท':'m','ม':',','ใ':'.','ฝ':'/',
+      '+':'!','๑':'@','๒':'#','๓':'$','๔':'%','ู':'^','฿':'&','๕':'*','๖':'(','๗':')','๘':'_','๙':'+',
+      '๐':'Q','"':'W','ฎ':'E','ฑ':'R','ธ':'T','ํ':'Y','๊':'U','ณ':'I','ฯ':'O','ญ':'P','ฐ':'{',',':'}',
+      'ฤ':'A','ฆ':'S','ฏ':'D','โ':'F','ฌ':'G','็':'H','๋':'J','ษ':'K','ศ':'L','ซ':':','.':'"',
+      '(':'Z',')':'X','ฉ':'C','ฮ':'V','ฺ':'B','์':'N','?':'M','ฒ':'<','ฬ':'>','ฦ':'?'
+    };
+
     let studentsData = [];
     let qrToStudentId = {};
     let currentRoomName = "";
 
-    let manualQrScanner = null;
-    let isManualCamRunning = false;
+    let mediaStream = null;
     let activeTrack = null;
+    let isManualCamRunning = false;
+    let scanRafId = null;
+    let lastDecodeTick = 0;
+    let decodeFrameCounter = 0;
+    let barcodeDetector = null;
+    let isBarcodeDetectorBusy = false;
+    let scanCanvas = null;
+    let scanCtx = null;
+
     let isTorchOn = false;
     let torchSupported = false;
     let zoomSupported = false;
@@ -505,8 +528,13 @@
     window.onload = function() {
       setupNavLinks();
       loadTodayData();
-      document.getElementById("manualQrInput").addEventListener("keyup", function(e) {
-        if (e.key === "Enter") handleManualInputScan();
+      initNativeBarcodeDetector();
+
+      document.getElementById("manualQrInput").addEventListener("keydown", function(e) {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          handleManualInputScan();
+        }
       });
       if ("speechSynthesis" in window) {
         window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
@@ -519,6 +547,21 @@
         closeManualFullscreenScanner();
       }
     });
+
+    async function initNativeBarcodeDetector() {
+      try {
+        if ("BarcodeDetector" in window) {
+          const formats = typeof window.BarcodeDetector.getSupportedFormats === "function"
+            ? await window.BarcodeDetector.getSupportedFormats()
+            : ["qr_code"];
+          if (Array.isArray(formats) && formats.includes("qr_code")) {
+            barcodeDetector = new window.BarcodeDetector({ formats: ["qr_code"] });
+          }
+        }
+      } catch (e) {
+        barcodeDetector = null;
+      }
+    }
 
     function setupNavLinks() {
       const navEl = document.getElementById("navLinks");
@@ -533,12 +576,8 @@
     function ensureAudioUnlocked() {
       try {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!sharedAudioCtx && AudioCtx) {
-          sharedAudioCtx = new AudioCtx();
-        }
-        if (sharedAudioCtx && sharedAudioCtx.state === "suspended") {
-          sharedAudioCtx.resume();
-        }
+        if (!sharedAudioCtx && AudioCtx) sharedAudioCtx = new AudioCtx();
+        if (sharedAudioCtx && sharedAudioCtx.state === "suspended") sharedAudioCtx.resume();
       } catch (e) {}
     }
 
@@ -617,7 +656,7 @@
       const box = document.getElementById("manualAimBox");
       if (!box) return;
       box.classList.add("scanned");
-      setTimeout(() => box.classList.remove("scanned"), 300);
+      setTimeout(() => box.classList.remove("scanned"), 250);
     }
 
     function showFullscreenToast(statusMsg, nameMsg, subMsg, type) {
@@ -630,7 +669,7 @@
       if (toastTimer) clearTimeout(toastTimer);
       toastTimer = setTimeout(() => {
         toast.classList.remove("show");
-      }, 3200);
+      }, 2800);
     }
 
     async function loadTodayData() {
@@ -669,57 +708,208 @@
       }
     }
 
-    // ==================== หน้าต่างกล้องสแกน QR Code เต็มจอ ====================
+    // ==================== ระบบกล้องสแกน QR Code เต็มจอ (รองรับ Home Screen PWA) ====================
     async function openManualFullscreenScanner() {
       ensureAudioUnlocked();
       unlockSpeech();
 
-      if (typeof Html5Qrcode === "undefined") {
-        showScanFeedback("❌ ไม่สามารถโหลดไลบรารีสแกน QR Code ได้", "err");
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showScanFeedback("❌ ไม่สามารถเปิดกล้องได้ กรุณาเปิดผ่านลิงก์ GitHub Pages (HTTPS)", "err");
         return;
       }
 
       const modal = document.getElementById("manualQrModal");
+      const videoEl = document.getElementById("manualQrVideo");
+      const hintEl = document.getElementById("manualCamHint");
+
       modal.classList.add("open");
       modal.setAttribute("aria-hidden", "false");
       document.body.style.overflow = "hidden";
 
       resetManualCameraUI();
       updateSummaryCounts();
+      hintEl.textContent = "⏳ กำลังเชื่อมต่อกล้อง...";
 
       try {
-        if (!manualQrScanner) {
-          manualQrScanner = new Html5Qrcode("manual-qr-reader");
+        try {
+          mediaStream = await navigator.mediaDevices.getUserMedia({
+            video: {
+              facingMode: { ideal: "environment" },
+              width: { ideal: 1280 },
+              height: { ideal: 720 }
+            },
+            audio: false
+          });
+        } catch (err1) {
+          try {
+            mediaStream = await navigator.mediaDevices.getUserMedia({
+              video: { facingMode: "environment" },
+              audio: false
+            });
+          } catch (err2) {
+            mediaStream = await navigator.mediaDevices.getUserMedia({
+              video: true,
+              audio: false
+            });
+          }
         }
 
-        // ไม่ใส่ qrbox เพื่อให้ถอดรหัสเต็มเฟรมภาพ 100% แก้ปัญหาสแกนไม่ติดในโหมดหน้าจอโฮม
-        const config = {
-          fps: 12,
-          disableFlip: false
-        };
+        videoEl.srcObject = mediaStream;
+        videoEl.setAttribute("playsinline", "true");
+        videoEl.setAttribute("webkit-playsinline", "true");
+        videoEl.muted = true;
 
-        const onSuccess = (decodedText) => {
-          const code = decodedText.trim();
-          const now = Date.now();
-          if (code === lastCode && (now - lastCodeTime) < 2500) return;
-          lastCode = code;
-          lastCodeTime = now;
-          processManualQrCode(code);
-        };
+        await waitForManualVideoReady(videoEl);
+        await videoEl.play();
 
-        try {
-          await manualQrScanner.start({ facingMode: "environment" }, config, onSuccess, () => {});
-        } catch (envErr) {
-          const cameras = await Html5Qrcode.getCameras();
-          if (!cameras || cameras.length === 0) throw new Error("ไม่พบกล้องในอุปกรณ์นี้");
-          await manualQrScanner.start(cameras[0].id, config, onSuccess, () => {});
+        const tracks = mediaStream.getVideoTracks();
+        if (tracks && tracks.length > 0) {
+          activeTrack = tracks[0];
+          initManualCameraCapabilities();
         }
 
         isManualCamRunning = true;
-        setTimeout(() => initManualCameraCapabilities(), 350);
+        decodeFrameCounter = 0;
+        lastDecodeTick = 0;
+
+        const engineName = barcodeDetector ? "Native + jsQR" : "jsQR";
+        hintEl.textContent = `🟢 กำลังสแกน (${videoEl.videoWidth}×${videoEl.videoHeight} | ${engineName}) • แตะจอเพื่อโฟกัส`;
+
+        startManualQrDecodeLoop();
       } catch (err) {
         await closeManualFullscreenScanner();
-        showScanFeedback("❌ เปิดกล้องไม่สำเร็จ: ต้องเปิดผ่านลิงก์ GitHub Pages (HTTPS) และอนุญาตสิทธิ์กล้อง", "err");
+        showScanFeedback("❌ เปิดกล้องไม่สำเร็จ: กรุณาอนุญาตสิทธิ์กล้องและเปิดผ่านลิงก์ GitHub Pages (HTTPS)", "err");
+      }
+    }
+
+    function waitForManualVideoReady(videoEl) {
+      return new Promise((resolve) => {
+        if (videoEl.readyState >= 2 && videoEl.videoWidth > 0) {
+          resolve();
+          return;
+        }
+        let settled = false;
+        const done = () => {
+          if (settled) return;
+          settled = true;
+          videoEl.removeEventListener("loadedmetadata", done);
+          videoEl.removeEventListener("canplay", done);
+          resolve();
+        };
+        videoEl.addEventListener("loadedmetadata", done);
+        videoEl.addEventListener("canplay", done);
+        setTimeout(done, 1500);
+      });
+    }
+
+    function startManualQrDecodeLoop() {
+      if (!scanCanvas) {
+        scanCanvas = document.createElement("canvas");
+        scanCtx = scanCanvas.getContext("2d", { willReadFrequently: true });
+      }
+
+      const tick = (timestamp) => {
+        if (!isManualCamRunning) return;
+        scanRafId = requestAnimationFrame(tick);
+
+        if (timestamp - lastDecodeTick < 80) return;
+        lastDecodeTick = timestamp;
+
+        const videoEl = document.getElementById("manualQrVideo");
+        if (!videoEl || videoEl.readyState < 2 || videoEl.videoWidth === 0 || videoEl.videoHeight === 0) {
+          return;
+        }
+
+        decodeManualVideoFrame(videoEl);
+      };
+
+      scanRafId = requestAnimationFrame(tick);
+    }
+
+    function decodeManualVideoFrame(videoEl) {
+      if (barcodeDetector && !isBarcodeDetectorBusy) {
+        isBarcodeDetectorBusy = true;
+        barcodeDetector.detect(videoEl)
+          .then((barcodes) => {
+            isBarcodeDetectorBusy = false;
+            if (!isManualCamRunning) return;
+            if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
+              handleManualCamDecoded(barcodes[0].rawValue);
+            } else {
+              runManualJsQrFallback(videoEl);
+            }
+          })
+          .catch(() => {
+            isBarcodeDetectorBusy = false;
+            barcodeDetector = null;
+            runManualJsQrFallback(videoEl);
+          });
+        return;
+      }
+      runManualJsQrFallback(videoEl);
+    }
+
+    function runManualJsQrFallback(videoEl) {
+      if (typeof jsQR !== "function" || !scanCanvas || !scanCtx) return;
+
+      const vw = videoEl.videoWidth;
+      const vh = videoEl.videoHeight;
+      if (!vw || !vh) return;
+
+      decodeFrameCounter++;
+      const useCenterCrop = (decodeFrameCounter % 2 === 1);
+
+      let sx = 0, sy = 0, sw = vw, sh = vh;
+      if (useCenterCrop) {
+        const cropSize = Math.floor(Math.min(vw, vh) * 0.78);
+        sx = Math.floor((vw - cropSize) / 2);
+        sy = Math.floor((vh - cropSize) / 2);
+        sw = cropSize;
+        sh = cropSize;
+      }
+
+      const maxDim = useCenterCrop ? 520 : 640;
+      const scale = Math.min(1, maxDim / Math.max(sw, sh));
+      const dw = Math.max(1, Math.floor(sw * scale));
+      const dh = Math.max(1, Math.floor(sh * scale));
+
+      if (scanCanvas.width !== dw || scanCanvas.height !== dh) {
+        scanCanvas.width = dw;
+        scanCanvas.height = dh;
+      }
+
+      scanCtx.drawImage(videoEl, sx, sy, sw, sh, 0, 0, dw, dh);
+      const imageData = scanCtx.getImageData(0, 0, dw, dh);
+      const inversionMode = (decodeFrameCounter % 6 === 0) ? "attemptBoth" : "dontInvert";
+      const result = jsQR(imageData.data, dw, dh, { inversionAttempts: inversionMode });
+
+      if (result && result.data) {
+        handleManualCamDecoded(result.data);
+      }
+    }
+
+    function handleManualCamDecoded(rawText) {
+      const code = String(rawText || "").trim();
+      if (!code) return;
+      const now = Date.now();
+      if (code === lastCode && (now - lastCodeTime) < 2000) return;
+      lastCode = code;
+      lastCodeTime = now;
+      processManualQrCode(code);
+    }
+
+    async function handleManualCameraTap() {
+      const videoEl = document.getElementById("manualQrVideo");
+      if (videoEl && videoEl.paused) {
+        videoEl.play().catch(() => {});
+      }
+      if (activeTrack && typeof activeTrack.getCapabilities === "function") {
+        try {
+          const caps = activeTrack.getCapabilities();
+          if (caps.focusMode && caps.focusMode.includes("continuous")) {
+            await activeTrack.applyConstraints({ advanced: [{ focusMode: "continuous" }] });
+          }
+        } catch (e) {}
       }
     }
 
@@ -741,21 +931,15 @@
     }
 
     function initManualCameraCapabilities() {
-      const videoEl = document.querySelector("#manual-qr-reader video");
-      if (!videoEl || !videoEl.srcObject) return;
-
-      videoEl.setAttribute("playsinline", "true");
-      videoEl.setAttribute("webkit-playsinline", "true");
-      videoEl.muted = true;
-      videoEl.play().catch(() => {});
-
-      const tracks = videoEl.srcObject.getVideoTracks();
-      if (!tracks || tracks.length === 0) return;
-      activeTrack = tracks[0];
+      if (!activeTrack) return;
 
       const caps = (typeof activeTrack.getCapabilities === "function")
         ? activeTrack.getCapabilities()
         : {};
+
+      if (caps.focusMode && Array.isArray(caps.focusMode) && caps.focusMode.includes("continuous")) {
+        activeTrack.applyConstraints({ advanced: [{ focusMode: "continuous" }] }).catch(() => {});
+      }
 
       torchSupported = Boolean(caps.torch);
       document.getElementById("manualTorchBtn").style.opacity = torchSupported ? "1" : "0.55";
@@ -816,25 +1000,40 @@
     }
 
     async function closeManualFullscreenScanner() {
-      if (activeTrack && isTorchOn) {
-        try {
-          await activeTrack.applyConstraints({ advanced: [{ torch: false }] });
-        } catch (e) {}
-      }
-      if (manualQrScanner && isManualCamRunning) {
-        try {
-          await manualQrScanner.stop();
-          await manualQrScanner.clear();
-        } catch (e) {}
-      }
       isManualCamRunning = false;
+      if (scanRafId) {
+        cancelAnimationFrame(scanRafId);
+        scanRafId = null;
+      }
+      if (activeTrack && isTorchOn) {
+        try { await activeTrack.applyConstraints({ advanced: [{ torch: false }] }); } catch (e) {}
+      }
+      if (mediaStream) {
+        try { mediaStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+        mediaStream = null;
+      }
+      const videoEl = document.getElementById("manualQrVideo");
+      if (videoEl) {
+        videoEl.pause();
+        videoEl.srcObject = null;
+      }
+
       activeTrack = null;
       isTorchOn = false;
+      isBarcodeDetectorBusy = false;
 
       const modal = document.getElementById("manualQrModal");
       modal.classList.remove("open");
       modal.setAttribute("aria-hidden", "true");
       document.body.style.overflow = "";
+    }
+
+    function convertThaiKeyboardToEn(str) {
+      let out = "";
+      for (let i = 0; i < str.length; i++) {
+        out += THAI_TO_EN_MAP[str[i]] || str[i];
+      }
+      return out;
     }
 
     function handleManualInputScan() {
@@ -844,6 +1043,7 @@
       if (!code) return;
       inputEl.value = "";
       processManualQrCode(code);
+      inputEl.focus();
     }
 
     function processManualQrCode(rawCode) {
@@ -855,10 +1055,17 @@
         return;
       }
 
-      const mappedStudentId = qrToStudentId[rawCode] || rawCode;
-      const idx = studentsData.findIndex(stu =>
-        stu.studentId === mappedStudentId || stu.studentId === rawCode
-      );
+      const candidates = [rawCode];
+      const converted = convertThaiKeyboardToEn(rawCode).trim();
+      if (converted && converted !== rawCode) candidates.push(converted);
+
+      let idx = -1;
+      for (let c = 0; c < candidates.length; c++) {
+        const cur = candidates[c];
+        const mappedStudentId = qrToStudentId[cur] || cur;
+        idx = studentsData.findIndex(stu => stu.studentId === mappedStudentId || stu.studentId === cur);
+        if (idx !== -1) break;
+      }
 
       if (idx === -1) {
         playBeep("error");
