@@ -10,13 +10,14 @@
   <meta name="theme-color" content="#1a73e8">
   <title>ระบบสแกนเช็คชื่อ การเข้าร่วมกิจกรรมหน้าเสาธง</title>
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600&display=swap" rel="stylesheet">
-  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <!-- ใช้ jsQR แทน html5-qrcode เพื่อแก้ปัญหากล้องไม่สแกนเมื่อเพิ่มลงหน้าจอโฮม (iOS/Android PWA) -->
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
   <style>
     body {
       font-family: 'Prompt', sans-serif;
       background-color: #f1f3f4;
       margin: 0;
-      padding: 20px 10px;
+      padding: 18px 10px 30px 10px;
       display: flex;
       flex-direction: column;
       justify-content: center;
@@ -26,19 +27,19 @@
     }
     .card {
       background-color: #ffffff;
-      padding: 26px;
+      padding: 24px;
       border-radius: 12px;
       box-shadow: 0 4px 10px rgba(0,0,0,0.1);
       width: 100%;
-      max-width: 420px;
+      max-width: 440px;
       text-align: center;
       box-sizing: border-box;
     }
-    h2 { color: #1a73e8; margin-top: 0; margin-bottom: 10px; font-size: 1.45em; line-height: 1.3; }
+    h2 { color: #1a73e8; margin-top: 0; margin-bottom: 10px; font-size: 1.4em; line-height: 1.3; }
     .db-status {
       font-size: 12px;
       color: #5f6368;
-      margin-bottom: 10px;
+      margin-bottom: 12px;
       padding: 6px 12px;
       background: #f8f9fa;
       border-radius: 20px;
@@ -46,12 +47,12 @@
     }
     .db-status.err { background: #fce8e6; color: #c5221f; }
 
-    /* แถบสถานะคิวส่งข้อมูลแบบชุด */
+    /* กล่องเก็บข้อมูลสแกนรอส่งรวดเดียว */
     .queue-panel {
       background: #f8f9fa;
       border: 1px solid #dadce0;
       border-radius: 10px;
-      padding: 10px 12px;
+      padding: 12px;
       margin-bottom: 14px;
       text-align: left;
       font-size: 13px;
@@ -64,33 +65,97 @@
       background: #fce8e6;
       border-color: #d93025;
     }
-    .queue-row {
+    .queue-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       flex-wrap: wrap;
     }
-    .queue-counts { font-weight: 500; color: #202124; }
-    .queue-sub { font-size: 11px; color: #5f6368; margin-top: 4px; }
+    .queue-counts { font-weight: 600; color: #202124; font-size: 14px; }
+    .queue-sub { font-size: 12px; color: #5f6368; margin-top: 4px; }
+
+    .pending-list-wrap {
+      margin-top: 10px;
+      border-top: 1px solid rgba(0,0,0,0.08);
+      padding-top: 8px;
+      display: none;
+    }
+    .pending-list-wrap.show { display: block; }
+    .pending-list-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: #3c4043;
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .pending-list {
+      max-height: 160px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .pending-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #ffffff;
+      border: 1px solid #e0e0e0;
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 12px;
+      gap: 8px;
+    }
+    .pending-item-info {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .pending-item-name {
+      font-weight: 500;
+      color: #202124;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .pending-item-sub { font-size: 11px; color: #5f6368; }
+    .btn-remove-item {
+      width: auto;
+      padding: 4px 8px;
+      font-size: 11px;
+      border-radius: 5px;
+      background: #fce8e6;
+      color: #c5221f;
+      border: 1px solid #fad2cf;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .btn-remove-item:hover { background: #f6aea9; }
+
     .queue-actions {
       display: flex;
-      gap: 6px;
-      margin-top: 8px;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 10px;
     }
-    .btn-flush {
-      flex: 1;
-      padding: 7px 10px;
-      font-size: 12px;
-      border-radius: 6px;
+    .btn-send-batch {
+      width: 100%;
+      padding: 12px;
+      font-size: 15px;
+      font-weight: 600;
+      border-radius: 8px;
       background: #f29900;
       color: #ffffff;
       border: none;
       cursor: pointer;
     }
-    .btn-flush:hover { background: #e37400; }
+    .btn-send-batch:hover { background: #e37400; }
+    .btn-send-batch:disabled { background: #9aa0a6; cursor: not-allowed; }
     .btn-reset-local {
-      width: auto;
+      width: 100%;
       padding: 7px 10px;
       font-size: 12px;
       border-radius: 6px;
@@ -104,16 +169,23 @@
     input[type="text"] {
       width: 100%;
       padding: 14px;
-      margin-bottom: 12px;
-      border: 1px solid #dadce0;
+      margin-bottom: 10px;
+      border: 2px solid #1a73e8;
       border-radius: 8px;
       font-size: 18px;
       font-family: 'Prompt', sans-serif;
       outline: none;
       box-sizing: border-box;
       text-align: center;
+      background: #ffffff;
     }
-    input:focus { border: 2px solid #1a73e8; }
+    input:focus { box-shadow: 0 0 0 3px rgba(26, 115, 232, 0.2); }
+    .scanner-hint {
+      font-size: 11px;
+      color: #5f6368;
+      margin-top: -6px;
+      margin-bottom: 10px;
+    }
     button {
       width: 100%;
       background-color: #1a73e8;
@@ -140,7 +212,7 @@
       padding: 14px;
       border-radius: 8px;
       display: none;
-      transition: all 0.3s;
+      transition: all 0.2s;
     }
     .student-name { font-size: 20px; font-weight: 500; color: #202124; margin: 5px 0; }
     .student-no { font-size: 15px; color: #5f6368; }
@@ -170,7 +242,7 @@
     .btn-report { display: block; margin-top: 14px; color: #1a73e8; text-decoration: none; font-size: 14px; }
     .footer { margin-top: 24px; font-size: 11px; color: #70757a; }
 
-    /* ==================== หน้าต่างสแกน QR Code แบบเต็มจอ ==================== */
+    /* ==================== หน้าต่างสแกน QR Code แบบเต็มจอ (PWA Native Video) ==================== */
     .qr-fullscreen-modal {
       display: none;
       position: fixed;
@@ -192,15 +264,12 @@
       overflow: hidden;
       background: #000;
     }
-    #qr-reader {
-      width: 100% !important;
-      height: 100% !important;
-      border: none !important;
-    }
-    #qr-reader video {
-      width: 100% !important;
-      height: 100% !important;
-      object-fit: cover !important;
+    #qrVideo {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      background: #000;
     }
     .qr-aim-overlay {
       position: absolute;
@@ -212,12 +281,12 @@
       pointer-events: none;
     }
     .qr-aim-box {
-      width: min(68vw, 250px);
-      height: min(68vw, 250px);
-      border: 3px solid rgba(255, 255, 255, 0.88);
+      width: min(68vw, 260px);
+      height: min(68vw, 260px);
+      border: 3px solid rgba(255, 255, 255, 0.9);
       border-radius: 18px;
-      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.35);
-      transition: border-color 0.15s ease, transform 0.15s ease;
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.38);
+      transition: border-color 0.12s ease, transform 0.12s ease;
     }
     .qr-aim-box.scanned {
       border-color: #34a853;
@@ -234,18 +303,18 @@
       justify-content: space-between;
       align-items: center;
       padding: calc(env(safe-area-inset-top, 0px) + 14px) 14px 20px 14px;
-      background: linear-gradient(to bottom, rgba(0,0,0,0.82), rgba(0,0,0,0));
+      background: linear-gradient(to bottom, rgba(0,0,0,0.84), rgba(0,0,0,0));
       gap: 8px;
     }
     .qr-status-pill {
       color: #ffffff;
-      background: rgba(32, 33, 36, 0.78);
+      background: rgba(32, 33, 36, 0.82);
       padding: 6px 11px;
       border-radius: 20px;
       font-size: 12px;
       font-weight: 500;
       white-space: nowrap;
-      border: 1px solid rgba(255,255,255,0.25);
+      border: 1px solid rgba(255,255,255,0.28);
     }
     .qr-top-actions { display: flex; gap: 8px; align-items: center; }
     .qr-ctrl-btn {
@@ -255,7 +324,7 @@
       font-size: 14px;
       font-weight: 500;
       border: 1px solid rgba(255,255,255,0.3);
-      background: rgba(32, 33, 36, 0.78);
+      background: rgba(32, 33, 36, 0.82);
       color: #ffffff;
       backdrop-filter: blur(6px);
       display: inline-flex;
@@ -263,7 +332,7 @@
       gap: 5px;
     }
     .qr-ctrl-btn.torch-on { background: #f9ab00; color: #202124; border-color: #f9ab00; }
-    .qr-ctrl-btn.btn-close-cam { background: rgba(217, 48, 37, 0.92); border-color: rgba(217, 48, 37, 0.95); }
+    .qr-ctrl-btn.btn-close-cam { background: rgba(217, 48, 37, 0.94); border-color: rgba(217, 48, 37, 0.98); }
 
     .qr-scan-toast {
       position: absolute;
@@ -278,7 +347,7 @@
       opacity: 0;
       transform: translateY(-10px);
       pointer-events: none;
-      transition: opacity 0.2s ease, transform 0.2s ease;
+      transition: opacity 0.18s ease, transform 0.18s ease;
     }
     .qr-scan-toast.show { opacity: 1; transform: translateY(0); }
     .qr-scan-toast.ok { background: rgba(230, 244, 234, 0.97); border: 2px solid #1e8e3e; color: #137333; }
@@ -294,9 +363,15 @@
       left: 0;
       right: 0;
       z-index: 25;
-      padding: 18px 16px calc(env(safe-area-inset-bottom, 0px) + 22px) 16px;
-      background: linear-gradient(to top, rgba(0,0,0,0.88) 70%, rgba(0,0,0,0));
+      padding: 16px 16px calc(env(safe-area-inset-bottom, 0px) + 20px) 16px;
+      background: linear-gradient(to top, rgba(0,0,0,0.9) 72%, rgba(0,0,0,0));
       color: #ffffff;
+    }
+    .cam-engine-hint {
+      font-size: 12px;
+      color: #e8eaed;
+      text-align: center;
+      margin-bottom: 10px;
     }
     .zoom-header { display: flex; justify-content: space-between; align-items: center; font-size: 13px; margin-bottom: 8px; }
     .zoom-presets { display: flex; justify-content: center; gap: 8px; margin-bottom: 10px; }
@@ -321,24 +396,11 @@
     <h2>ระบบสแกนเช็คชื่อ<br>กิจกรรมหน้าเสาธง</h2>
     <div id="dbStatus" class="db-status">⏳ กำลังโหลดรายชื่อนักเรียน...</div>
 
-    <!-- แถบติดตามสถานะการบันทึกเป็นชุด (Batch Queue) -->
-    <div id="queuePanel" class="queue-panel">
-      <div class="queue-row">
-        <div id="queueCounts" class="queue-counts">✅ ส่งเข้าชีทแล้ว: 0 | ⏳ รอส่ง: 0</div>
-      </div>
-      <div id="queueSub" class="queue-sub">โหมดบันทึกเป็นชุดอัตโนมัติ (ส่งทุก 5 คน หรือเมื่อหยุดสแกน 3.5 วิ)</div>
-      <div class="queue-actions">
-        <button type="button" id="flushNowBtn" class="btn-flush" onclick="flushScanQueue(true)" style="display: none;">
-          📤 ส่งข้อมูลค้างส่งทันที
-        </button>
-        <button type="button" class="btn-reset-local" onclick="resetTodayLocalHistory()">
-          🔄 ล้างประวัติสแกนวันนี้ในเครื่อง
-        </button>
-      </div>
-    </div>
+    <!-- ช่องรับค่าจากเครื่องสแกน QR Code (USB/Bluetooth) หรือพิมพ์มือ -->
+    <input type="text" id="qrInput" placeholder="ยิงเครื่องสแกน QR Code หรือพิมพ์รหัส..." autocomplete="off" autofocus>
+    <div class="scanner-hint">⚡ สแกนต่อเนื่องได้ทันที ไม่ต้องรอ — ระบบจะเก็บลงเครื่องไว้ส่งรวดเดียว</div>
 
-    <input type="text" id="qrInput" placeholder="สแกนรหัสหรือพิมพ์ที่นี่..." autofocus>
-    <button type="button" onclick="handleManualSaveClick()">💾 บันทึกข้อมูล</button>
+    <button type="button" onclick="handleManualSaveClick()">➕ เพิ่มลงรายการสแกน</button>
 
     <button type="button" id="openCameraBtn" class="btn-camera" onclick="openFullscreenScanner()">
       📷 เปิดกล้องสแกน QR Code (เต็มจอ)
@@ -350,10 +412,35 @@
       <div id="displayNo" class="student-no"></div>
     </div>
 
+    <!-- แผงรวมรายการสแกนเพื่อส่งรวดเดียวเข้า Google Sheet -->
+    <div id="queuePanel" class="queue-panel" style="margin-top: 14px;">
+      <div class="queue-header">
+        <div id="queueCounts" class="queue-counts">📦 รอส่ง: 0 คน | ✅ ส่งแล้ววันนี้: 0 คน</div>
+      </div>
+      <div id="queueSub" class="queue-sub">สแกนให้ครบทุกคนก่อน แล้วค่อยกดปุ่มส่งข้อมูลรวดเดียว</div>
+
+      <div id="pendingListWrap" class="pending-list-wrap">
+        <div class="pending-list-title">
+          <span>📋 รายชื่อที่สแกนเก็บไว้ (ล่าสุดอยู่บน)</span>
+          <span id="pendingListBadge">0 คน</span>
+        </div>
+        <div id="pendingList" class="pending-list"></div>
+      </div>
+
+      <div class="queue-actions">
+        <button type="button" id="sendBatchBtn" class="btn-send-batch" onclick="sendAllPendingToSheet()" disabled>
+          📤 ส่งข้อมูลทั้งหมดเข้า Google Sheet (0 คน)
+        </button>
+        <button type="button" class="btn-reset-local" onclick="resetTodayLocalHistory()">
+          🔄 ล้างประวัติสแกนวันนี้ในเครื่อง
+        </button>
+      </div>
+    </div>
+
     <div class="divider"></div>
 
     <button type="button" id="syncWebBtn" class="btn-sync-web" onclick="syncAllToSchoolWeb()">
-      🌐 ซิงค์เช็คชื่อวันนี้ไปเว็บโรงเรียน (ทั้งห้อง)
+      🌐 ส่งเข้า Sheet + ซิงค์ไปเว็บโรงเรียน (ทั้งห้อง)
     </button>
 
     <div id="sync-status-area">
@@ -372,14 +459,15 @@
 
   <!-- ==================== หน้าต่างกล้องสแกน QR Code เต็มจอ ==================== -->
   <div id="qrFullscreenModal" class="qr-fullscreen-modal" aria-hidden="true">
-    <div class="qr-camera-stage">
-      <div id="qr-reader"></div>
+    <div class="qr-camera-stage" id="qrCameraStage" onclick="handleCameraStageTap()">
+      <!-- วาง <video> ไว้ใน DOM พร้อม playsinline & muted ล่วงหน้าเพื่อให้ iOS/Android Home Screen ทำงานได้ 100% -->
+      <video id="qrVideo" autoplay playsinline webkit-playsinline muted></video>
 
       <div class="qr-aim-overlay">
         <div id="qrAimBox" class="qr-aim-box"></div>
       </div>
 
-      <div class="qr-top-bar">
+      <div class="qr-top-bar" onclick="event.stopPropagation()">
         <div id="camDbBadge" class="qr-status-pill">📷 พร้อมสแกน</div>
         <div class="qr-top-actions">
           <button type="button" id="torchBtn" class="qr-ctrl-btn" onclick="toggleTorch()">
@@ -397,7 +485,8 @@
         <div id="qrToastSub" class="qr-toast-sub"></div>
       </div>
 
-      <div class="qr-bottom-bar">
+      <div class="qr-bottom-bar" onclick="event.stopPropagation()">
+        <div id="camEngineHint" class="cam-engine-hint">⏳ กำลังเปิดกล้อง...</div>
         <div id="zoomControlsBox">
           <div class="zoom-header">
             <span>🔍 ซูมกล้อง</span>
@@ -423,31 +512,44 @@
   </div>
 
   <script>
-    // ================== ตั้งค่า URL Web App และพารามิเตอร์ Batch ==================
+    // ================== ตั้งค่า URL Web App และโหมดเก็บครบแล้วส่งรวดเดียว ==================
     const GAS_API_URL = "https://script.google.com/macros/s/AKfycby_viWHAUinPqVIxt0zSA7vGy0Bvq0u-4aNZ6AgOX05kWGlAszQ4Yu3ItcIlixij_kryQ/exec";
     const IS_GAS = (typeof google !== "undefined" && google.script && google.script.run);
 
-    const BATCH_SIZE = 5;            // ส่งเข้า Sheet ทันทีเมื่อครบ 5 คน
-    const BATCH_MAX_PER_REQ = 25;    // จำนวนสูงสุดต่อ 1 รอบการส่ง
-    const BATCH_DELAY_MS = 3500;     // ส่งอัตโนมัติเมื่อหยุดสแกนครบ 3.5 วินาที
-    const RETRY_DELAY_MS = 5000;     // ลองส่งใหม่อัตโนมัติทุก 5 วินาทีหากเน็ตขัดข้อง
+    const BATCH_MAX_PER_REQ = 100; // ส่งได้สูงสุด 100 คนใน 1 คำขอ (ครบทั้งห้องในครั้งเดียว)
+    const QUEUE_STORAGE_KEY = "wpt_scan_queue_v3";
+    const TODAY_STATE_KEY = "wpt_today_scanned_v3";
 
-    const QUEUE_STORAGE_KEY = "wpt_scan_queue_v2";
-    const TODAY_STATE_KEY = "wpt_today_scanned_v2";
+    // ตารางแปลงแป้นพิมพ์ภาษาไทย (เกษมณี) -> อังกฤษ/ตัวเลข กรณีลืมเปลี่ยนภาษาตอนยิงเครื่องสแกน
+    const THAI_TO_EN_MAP = {
+      'ๅ':'1','/':'2','-':'3','ภ':'4','ถ':'5','ุ':'6','ึ':'7','ค':'8','ต':'9','จ':'0','ข':'-','ช':'=',
+      'ๆ':'q','ไ':'w','ำ':'e','พ':'r','ะ':'t','ั':'y','ี':'u','ร':'i','น':'o','ย':'p','บ':'[','ล':']',
+      'ฟ':'a','ห':'s','ก':'d','ด':'f','เ':'g','้':'h','่':'j','า':'k','ส':'l','ว':';','ง':"'",
+      'ผ':'z','ป':'x','แ':'c','อ':'v','ิ':'b','ื':'n','ท':'m','ม':',','ใ':'.','ฝ':'/',
+      '+':'!','๑':'@','๒':'#','๓':'$','๔':'%','ู':'^','฿':'&','๕':'*','๖':'(','๗':')','๘':'_','๙':'+',
+      '๐':'Q','"':'W','ฎ':'E','ฑ':'R','ธ':'T','ํ':'Y','๊':'U','ณ':'I','ฯ':'O','ญ':'P','ฐ':'{',',':'}',
+      'ฤ':'A','ฆ':'S','ฏ':'D','โ':'F','ฌ':'G','็':'H','๋':'J','ษ':'K','ศ':'L','ซ':':','.':'"',
+      '(':'Z',')':'X','ฉ':'C','ฮ':'V','ฺ':'B','์':'N','?':'M','ฒ':'<','ฬ':'>','ฦ':'?'
+    };
 
     let studentMap = {};
     let scanQueue = [];
     let todayState = { dateKey: "", scannedIds: {}, syncedCount: 0 };
+    let isSendingBatch = false;
+    let lastSendError = "";
 
-    let isFlushing = false;
-    let lastFlushError = "";
-    let batchTimer = null;
-    let retryTimer = null;
-    let speakAfterNextFlush = false;
-
-    let html5QrCode = null;
-    let isCameraRunning = false;
+    // ตัวแปรระบบกล้องสแกนแบบ Native getUserMedia + BarcodeDetector / jsQR
+    let mediaStream = null;
     let activeVideoTrack = null;
+    let isCameraRunning = false;
+    let scanRafId = null;
+    let lastDecodeTick = 0;
+    let decodeFrameCounter = 0;
+    let barcodeDetector = null;
+    let isBarcodeDetectorBusy = false;
+    let scanCanvas = null;
+    let scanCtx = null;
+
     let isTorchOn = false;
     let torchSupported = false;
     let zoomSupported = false;
@@ -474,17 +576,16 @@
       setupNavLinks();
       loadPersistedQueueState();
       loadStudentMap();
+      initNativeBarcodeDetector();
+
       if ("speechSynthesis" in window) {
         window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
         window.speechSynthesis.getVoices();
       }
-      // หากมีคิวค้างส่งจากรอบก่อนหน้า ให้ดันส่งเข้า Sheet ทันที
-      if (scanQueue.length > 0) {
-        flushScanQueue(false);
-      }
+      input.focus();
     };
 
-    // เตือนหากมีคิวรอส่งอยู่แล้วผู้ใช้กำลังจะปิดหน้าเว็บ
+    // เตือนก่อนปิดแท็บหากยังมีข้อมูลรอส่งค้างอยู่
     window.addEventListener("beforeunload", (e) => {
       if (scanQueue.length > 0) {
         e.preventDefault();
@@ -492,18 +593,50 @@
       }
     });
 
-    // เมื่อสลับแท็บหรือพับหน้าจอ ให้ดันคิวค้างส่งทันทีและปิดกล้องป้องกันค้าง
+    // ปิดกล้องอัตโนมัติเมื่อพับหน้าจอ (ป้องกันกล้องค้างในโหมดเพิ่มลงหน้าจอโฮม)
     document.addEventListener("visibilitychange", () => {
-      if (document.hidden) {
-        if (scanQueue.length > 0) flushScanQueue(false);
-        if (isCameraRunning) closeFullscreenScanner();
+      if (document.hidden && isCameraRunning) {
+        closeFullscreenScanner();
       }
     });
 
-    // เมื่ออินเทอร์เน็ตกลับมาออนไลน์ ให้ส่งคิวที่ค้างอยู่ทันที
-    window.addEventListener("online", () => {
-      if (scanQueue.length > 0) flushScanQueue(false);
+    // ดึงโฟกัสกลับเข้าช่องสแกนอัตโนมัติเมื่อเครื่องสแกน USB/Bluetooth ยิงรหัสเข้ามา
+    document.addEventListener("keydown", (e) => {
+      if (isCameraRunning) return;
+      if (document.activeElement === input) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key && e.key.length === 1) {
+        input.focus();
+      }
     });
+
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        handleManualSaveClick();
+      }
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!isCameraRunning && !e.target.closest("button, a, #qrFullscreenModal, .pending-list")) {
+        input.focus();
+      }
+    });
+
+    async function initNativeBarcodeDetector() {
+      try {
+        if ("BarcodeDetector" in window) {
+          const formats = typeof window.BarcodeDetector.getSupportedFormats === "function"
+            ? await window.BarcodeDetector.getSupportedFormats()
+            : ["qr_code"];
+          if (Array.isArray(formats) && formats.includes("qr_code")) {
+            barcodeDetector = new window.BarcodeDetector({ formats: ["qr_code"] });
+          }
+        }
+      } catch (e) {
+        barcodeDetector = null;
+      }
+    }
 
     function getTodayDateKey() {
       const now = new Date();
@@ -511,6 +644,14 @@
       const mm = String(now.getMonth() + 1).padStart(2, "0");
       const dd = String(now.getDate()).padStart(2, "0");
       return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function formatTimeHHMMSS(ms) {
+      const d = new Date(ms);
+      const hh = String(d.getHours()).padStart(2, "0");
+      const mm = String(d.getMinutes()).padStart(2, "0");
+      const ss = String(d.getSeconds()).padStart(2, "0");
+      return `${hh}:${mm}:${ss}`;
     }
 
     function loadPersistedQueueState() {
@@ -551,48 +692,102 @@
       try { localStorage.setItem(TODAY_STATE_KEY, JSON.stringify(todayState)); } catch (e) {}
     }
 
-    function resetTodayLocalHistory() {
-      if (scanQueue.length > 0) {
-        alert("ยังมีข้อมูลค้างส่งอยู่ " + scanQueue.length + " คน กรุณากดส่งข้อมูลให้เสร็จก่อนล้างประวัติในเครื่อง");
-        return;
+    function removePendingItem(clientId) {
+      if (isSendingBatch) return;
+      const idx = scanQueue.findIndex(item => item.clientId === clientId);
+      if (idx === -1) return;
+      const removed = scanQueue[idx];
+      scanQueue.splice(idx, 1);
+
+      // ปลดล็อกให้สแกนนักเรียนคนนี้ใหม่ได้
+      const stuKey = String((removed.studentInfo && removed.studentInfo.studentId) || removed.qrData).trim();
+      if (stuKey && todayState.scannedIds[stuKey]) {
+        delete todayState.scannedIds[stuKey];
       }
-      if (!confirm("ล้างประวัติการสแกนวันนี้บนเครื่องนี้ (ข้อมูลใน Google Sheet จะไม่ถูกลบ) เพื่อให้สามารถสแกนซ้ำได้?")) {
-        return;
-      }
-      todayState = { dateKey: getTodayDateKey(), scannedIds: {}, syncedCount: 0 };
+      saveQueueToStorage();
       saveTodayState();
       updateQueueUI();
+      if (!isCameraRunning) input.focus();
+    }
+
+    function resetTodayLocalHistory() {
+      if (isSendingBatch) return;
+      if (scanQueue.length > 0) {
+        if (!confirm(`ยังมีข้อมูลรอส่งอยู่ ${scanQueue.length} คน!\nต้องการล้างรายการที่ยังไม่ได้ส่งและประวัติวันนี้ในเครื่องทั้งหมดใช่หรือไม่?`)) {
+          return;
+        }
+        scanQueue = [];
+        saveQueueToStorage();
+      } else {
+        if (!confirm("ล้างประวัติการสแกนวันนี้บนเครื่องนี้ (ข้อมูลใน Google Sheet จะไม่ถูกลบ) เพื่อให้สามารถสแกนซ้ำได้?")) {
+          return;
+        }
+      }
+      todayState = { dateKey: getTodayDateKey(), scannedIds: {}, syncedCount: 0 };
+      lastSendError = "";
+      saveTodayState();
+      updateQueueUI();
+      if (!isCameraRunning) input.focus();
     }
 
     function updateQueueUI() {
       const panel = document.getElementById("queuePanel");
       const countsEl = document.getElementById("queueCounts");
       const subEl = document.getElementById("queueSub");
-      const flushBtn = document.getElementById("flushNowBtn");
+      const sendBtn = document.getElementById("sendBatchBtn");
+      const listWrap = document.getElementById("pendingListWrap");
+      const listEl = document.getElementById("pendingList");
+      const listBadge = document.getElementById("pendingListBadge");
 
       const pending = scanQueue.length;
       const synced = todayState.syncedCount;
 
-      countsEl.textContent = `✅ ส่งเข้าชีทแล้ว: ${synced} | ⏳ รอส่ง: ${pending}`;
+      countsEl.textContent = `📦 รอส่ง: ${pending} คน | ✅ ส่งแล้ววันนี้: ${synced} คน`;
       panel.classList.remove("has-pending", "has-error");
 
-      if (isFlushing) {
+      if (isSendingBatch) {
         panel.classList.add("has-pending");
-        subEl.textContent = `⏳ กำลังบันทึกชุดข้อมูลลง Google Sheet...`;
-        flushBtn.style.display = "none";
-      } else if (lastFlushError && pending > 0) {
+        subEl.textContent = `⏳ กำลังส่งข้อมูลทั้งหมด ${pending} คน เข้า Google Sheet ในครั้งเดียว...`;
+        sendBtn.disabled = true;
+        sendBtn.textContent = `⏳ กำลังส่งข้อมูล (${pending} คน)...`;
+      } else if (lastSendError && pending > 0) {
         panel.classList.add("has-error");
-        subEl.textContent = `⚠️ ส่งไม่สำเร็จ (${lastFlushError}) — จะลองใหม่ใน 5 วิ`;
-        flushBtn.style.display = "inline-block";
-        flushBtn.textContent = `📤 ส่งค้างส่งทันที (${pending} คน)`;
+        subEl.textContent = `⚠️ ส่งไม่สำเร็จ (${lastSendError}) — ข้อมูลยังอยู่ครบ กดส่งใหม่ได้เลย`;
+        sendBtn.disabled = false;
+        sendBtn.textContent = `📤 ลองส่งข้อมูลทั้งหมดอีกครั้ง (${pending} คน)`;
       } else if (pending > 0) {
         panel.classList.add("has-pending");
-        subEl.textContent = `รอรวมชุด (ครบ ${BATCH_SIZE} คน หรือหยุดสแกน 3.5 วิ จะส่งทันที)`;
-        flushBtn.style.display = "inline-block";
-        flushBtn.textContent = `📤 ส่งตอนนี้เลย (${pending} คน)`;
+        subEl.textContent = `สแกนเก็บไว้ในเครื่องแล้ว ${pending} คน — สแกนต่อให้ครบแล้วค่อยกดส่งรวดเดียว`;
+        sendBtn.disabled = false;
+        sendBtn.textContent = `📤 ส่งข้อมูลทั้งหมดเข้า Google Sheet (${pending} คน)`;
       } else {
-        subEl.textContent = `โหมดบันทึกเป็นชุดอัตโนมัติ (ส่งทุก ${BATCH_SIZE} คน หรือเมื่อหยุดสแกน 3.5 วิ)`;
-        flushBtn.style.display = "none";
+        subEl.textContent = `สแกนให้ครบทุกคนก่อน แล้วค่อยกดปุ่มส่งข้อมูลรวดเดียว`;
+        sendBtn.disabled = true;
+        sendBtn.textContent = `📤 ส่งข้อมูลทั้งหมดเข้า Google Sheet (0 คน)`;
+      }
+
+      // อัปเดตรายชื่อที่รอส่ง (แสดงล่าสุดอยู่ด้านบน)
+      if (pending > 0) {
+        listWrap.classList.add("show");
+        listBadge.textContent = `${pending} คน`;
+        listEl.innerHTML = "";
+        for (let i = scanQueue.length - 1; i >= 0; i--) {
+          const item = scanQueue[i];
+          const info = item.studentInfo || {};
+          const row = document.createElement("div");
+          row.className = "pending-item";
+          row.innerHTML = `
+            <div class="pending-item-info">
+              <div class="pending-item-name">เลขที่ ${info.no || "-"} ${info.name || item.qrData}</div>
+              <div class="pending-item-sub">ชั้น ${info.className || "-"} | รหัส ${info.studentId || "-"} | เวลา ${formatTimeHHMMSS(item.scannedAtMs)}</div>
+            </div>
+            <button type="button" class="btn-remove-item" onclick="removePendingItem('${item.clientId}')">ลบ</button>
+          `;
+          listEl.appendChild(row);
+        }
+      } else {
+        listWrap.classList.remove("show");
+        listEl.innerHTML = "";
       }
 
       updateCamDbBadge();
@@ -689,11 +884,7 @@
         badge.textContent = "⚠️ ยังไม่มีข้อมูลนักเรียน";
         return;
       }
-      const pending = scanQueue.length;
-      const synced = todayState.syncedCount;
-      badge.textContent = isFlushing
-        ? `⏳ กำลังส่ง (${pending}) | ส่งแล้ว ${synced}`
-        : `✅ ส่งแล้ว ${synced} | รอส่ง ${pending}`;
+      badge.textContent = `📦 รอส่ง ${scanQueue.length} | ส่งแล้ว ${todayState.syncedCount}`;
     }
 
     // ==================== โหลดฐานข้อมูลนักเรียน ====================
@@ -747,38 +938,47 @@
       }
     }
 
-    input.addEventListener("keyup", e => {
-      if (e.key === "Enter") handleManualSaveClick();
-    });
-
-    document.addEventListener("click", (e) => {
-      if (!isCameraRunning && !e.target.closest("button, a, #qrFullscreenModal")) {
-        input.focus();
+    function convertThaiKeyboardToEn(str) {
+      let out = "";
+      for (let i = 0; i < str.length; i++) {
+        const ch = str[i];
+        out += THAI_TO_EN_MAP[ch] || ch;
       }
-    });
+      return out;
+    }
 
-    function findStudentByCode(code) {
-      if (studentMap[code]) return studentMap[code];
+    function lookupExactCode(code) {
+      if (studentMap[code]) return { code, studentInfo: studentMap[code] };
       const keys = Object.keys(studentMap);
       for (let i = 0; i < keys.length; i++) {
         if (String(studentMap[keys[i]].studentId).trim() === code) {
-          return studentMap[keys[i]];
+          return { code: keys[i], studentInfo: studentMap[keys[i]] };
         }
+      }
+      return null;
+    }
+
+    function findStudentByCode(rawCode) {
+      const direct = lookupExactCode(rawCode);
+      if (direct) return direct;
+      // กรณีลืมสลับคีย์บอร์ดจากภาษาไทยเป็นอังกฤษตอนยิงเครื่องสแกน
+      const converted = convertThaiKeyboardToEn(rawCode).trim();
+      if (converted && converted !== rawCode) {
+        return lookupExactCode(converted);
       }
       return null;
     }
 
     function handleManualSaveClick() {
       ensureAudioUnlocked();
-      unlockSpeech();
-      sendData(input.value, true);
+      collectScannedCode(input.value);
     }
 
     function flashAimBox() {
       const box = document.getElementById("qrAimBox");
       if (!box) return;
       box.classList.add("scanned");
-      setTimeout(() => box.classList.remove("scanned"), 280);
+      setTimeout(() => box.classList.remove("scanned"), 250);
     }
 
     function showFullscreenToast(statusMsg, nameMsg, subMsg, type) {
@@ -791,18 +991,18 @@
       if (toastTimer) clearTimeout(toastTimer);
       toastTimer = setTimeout(() => {
         toast.classList.remove("show");
-      }, 3000);
+      }, 2800);
     }
 
-    // ==================== เพิ่มรายการเข้าคิวแบบชุด (Batch Enqueue) ====================
-    function sendData(directCode, speakOnSave = false) {
+    // ==================== เก็บข้อมูลการสแกนลงเครื่องทันที (ไม่ยิงเน็ตระหว่างสแกน) ====================
+    function collectScannedCode(directCode) {
       const val = (typeof directCode === "string" ? directCode : input.value).trim();
       if (!val) return;
 
       input.value = "";
       if (!isCameraRunning) input.focus();
 
-      // รีเซ็ตสถานะวันใหม่หากข้ามเที่ยงคืน
+      // รีเซ็ตสถานะวันใหม่หากข้ามวัน
       const todayKey = getTodayDateKey();
       if (todayState.dateKey !== todayKey) {
         todayState = { dateKey: todayKey, scannedIds: {}, syncedCount: 0 };
@@ -811,31 +1011,32 @@
 
       if (Object.keys(studentMap).length === 0) {
         playBeep("error");
-        const msg = "ฐานข้อมูลนักเรียนยังไม่พร้อม กรุณาปิดกล้องแล้วรีเฟรชหน้าเว็บ";
         resArea.className = "error";
         statusText.innerHTML = "❌ โหลดรายชื่อไม่สำเร็จ";
-        nameText.textContent = msg;
+        nameText.textContent = "ฐานข้อมูลนักเรียนยังไม่พร้อม กรุณารีเฟรชหน้าเว็บ";
         noText.textContent = "รหัสที่อ่านได้: " + val;
         if (isCameraRunning) {
-          showFullscreenToast("❌ ยังไม่มีฐานข้อมูลนักเรียน", "รหัสที่อ่านได้: " + val, "ตรวจสอบลิงก์ GAS_API_URL หรืออินเทอร์เน็ต", "err");
+          showFullscreenToast("❌ ยังไม่มีฐานข้อมูลนักเรียน", "รหัส: " + val, "ปิดกล้องแล้วรีเฟรชหน้าเว็บ", "err");
         }
         return;
       }
 
-      const studentInfo = findStudentByCode(val);
-      if (!studentInfo) {
+      const found = findStudentByCode(val);
+      if (!found) {
         playBeep("error");
         resArea.className = "error";
-        statusText.innerHTML = "❌ ไม่สำเร็จ";
-        nameText.textContent = "ไม่พบข้อมูลรหัส: " + val;
-        noText.textContent = "";
+        statusText.innerHTML = "❌ ไม่พบข้อมูลในระบบ";
+        nameText.textContent = "รหัส: " + val;
+        noText.textContent = "ตรวจสอบ QR Code หรือภาษาแป้นพิมพ์";
         if (isCameraRunning) {
           showFullscreenToast("❌ ไม่พบข้อมูลในระบบ", "รหัส: " + val, "กรุณาตรวจสอบ QR Code อีกครั้ง", "err");
         }
         return;
       }
 
-      const stuKey = String(studentInfo.studentId || val).trim();
+      const matchedCode = found.code;
+      const studentInfo = found.studentInfo;
+      const stuKey = String(studentInfo.studentId || matchedCode).trim();
       const subText = `ชั้น ${studentInfo.className} | เลขที่ ${studentInfo.no} | รหัส ${studentInfo.studentId}`;
 
       // เช็คกันสแกนซ้ำคนเดิมในวันเดียวกัน
@@ -851,14 +1052,14 @@
         return;
       }
 
-      // เก็บลงคิว + localStorage ทันที (ไม่รอเน็ต)
+      // บันทึกลงคิวในเครื่องทันที (0ms ไม่รอเน็ต)
       playBeep("success");
       flashAimBox();
 
       const scanRecord = {
         clientId: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
         scannedAtMs: Date.now(),
-        qrData: val,
+        qrData: matchedCode,
         studentInfo: {
           no: studentInfo.no,
           className: studentInfo.className,
@@ -869,19 +1070,18 @@
 
       todayState.scannedIds[stuKey] = true;
       scanQueue.push(scanRecord);
+      lastSendError = "";
       saveTodayState();
       saveQueueToStorage();
 
-      if (speakOnSave) speakAfterNextFlush = true;
-
       resArea.className = "success";
-      statusText.innerHTML = `✅ รับข้อมูลแล้ว (คิวรอส่งชุดละ ${scanQueue.length}/${BATCH_SIZE} คน)`;
+      statusText.innerHTML = `✅ เก็บข้อมูลแล้ว (รอส่งรวม ${scanQueue.length} คน)`;
       nameText.textContent = studentInfo.name;
       noText.textContent = "ชั้น: " + studentInfo.className + " เลขที่: " + studentInfo.no;
 
       if (isCameraRunning) {
         showFullscreenToast(
-          `✅ สแกนสำเร็จ! (คิวรอส่ง ${scanQueue.length} คน)`,
+          `✅ สแกนสำเร็จ! (เก็บแล้ว ${scanQueue.length} คน)`,
           studentInfo.name,
           subText,
           "ok"
@@ -889,72 +1089,61 @@
       }
 
       updateQueueUI();
-      scheduleBatchFlush();
     }
 
-    function scheduleBatchFlush() {
-      if (batchTimer) clearTimeout(batchTimer);
-      if (scanQueue.length >= BATCH_SIZE) {
-        flushScanQueue(false);
-      } else if (scanQueue.length > 0) {
-        batchTimer = setTimeout(() => flushScanQueue(false), BATCH_DELAY_MS);
-      }
-    }
+    // ==================== ส่งข้อมูลทั้งหมดที่เก็บไว้รวดเดียวเข้า Google Sheet ====================
+    async function sendAllPendingToSheet(silentSuccessSpeech = false) {
+      ensureAudioUnlocked();
+      if (!silentSuccessSpeech) unlockSpeech();
 
-    // ==================== ส่งข้อมูลชุดเดียวต่อครั้ง (Single-Flight Batch Flush) ====================
-    async function flushScanQueue(isManualTrigger = false) {
-      if (isFlushing || scanQueue.length === 0) return;
+      if (isSendingBatch || scanQueue.length === 0) return true;
 
-      if (batchTimer) { clearTimeout(batchTimer); batchTimer = null; }
-      if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
-
-      isFlushing = true;
-      lastFlushError = "";
+      isSendingBatch = true;
+      lastSendError = "";
       updateQueueUI();
 
-      // ดึงชุดข้อมูลไปส่งสูงสุด BATCH_MAX_PER_REQ รายการต่อรอบ
-      const batchToSend = scanQueue.slice(0, BATCH_MAX_PER_REQ);
-      const sentIds = new Set(batchToSend.map(item => item.clientId));
-      let flushSucceeded = false;
+      let totalSentNow = 0;
 
       try {
-        const res = await saveBatchScanToBackend(batchToSend);
+        while (scanQueue.length > 0) {
+          const batchToSend = scanQueue.slice(0, BATCH_MAX_PER_REQ);
+          const sentIds = new Set(batchToSend.map(item => item.clientId));
 
-        if (res && res.status === "success") {
-          flushSucceeded = true;
-          // ลบเฉพาะรายการที่ส่งสำเร็จออกจากคิว (ไม่กระทบรายการใหม่ที่เพิ่งสแกนเข้ามาระหว่างส่ง)
-          scanQueue = scanQueue.filter(item => !sentIds.has(item.clientId));
-          todayState.syncedCount += batchToSend.length;
-          saveQueueToStorage();
-          saveTodayState();
+          const res = await saveBatchScanToBackend(batchToSend);
 
-          if (resArea.className && nameText.textContent) {
-            resArea.className = "success";
-            statusText.innerHTML = `✅ บันทึกลง Google Sheet แล้ว (${batchToSend.length} คน)`;
-          }
-
-          if (speakAfterNextFlush || isManualTrigger) {
-            speakAfterNextFlush = false;
-            speakThai("บันทึกสำเร็จเรียบร้อย");
-          }
-        } else {
-          lastFlushError = (res && res.message) ? res.message : "เซิร์ฟเวอร์ตอบกลับผิดพลาด";
-        }
-      } catch (err) {
-        lastFlushError = "เครือข่ายขัดข้อง";
-      } finally {
-        isFlushing = false;
-        updateQueueUI();
-
-        if (scanQueue.length > 0) {
-          if (flushSucceeded) {
-            // หากยังมีคิวใหม่สแกนเข้ามาเพิ่มระหว่างส่ง ให้ส่งต่อตามเงื่อนไข
-            scheduleBatchFlush();
+          if (res && res.status === "success") {
+            scanQueue = scanQueue.filter(item => !sentIds.has(item.clientId));
+            todayState.syncedCount += batchToSend.length;
+            totalSentNow += batchToSend.length;
+            saveQueueToStorage();
+            saveTodayState();
+            updateQueueUI();
           } else {
-            // หากล้มเหลว ให้รอ RETRY_DELAY_MS แล้วลองส่งใหม่อัตโนมัติ
-            retryTimer = setTimeout(() => flushScanQueue(false), RETRY_DELAY_MS);
+            lastSendError = (res && res.message) ? res.message : "เซิร์ฟเวอร์ตอบกลับผิดพลาด";
+            return false;
           }
         }
+
+        resArea.className = "success";
+        statusText.innerHTML = `✅ ส่งข้อมูลเข้า Google Sheet เรียบร้อยแล้ว (${totalSentNow} คน)`;
+        nameText.textContent = `รวมส่งเข้าชีทวันนี้ทั้งหมด ${todayState.syncedCount} คน`;
+        noText.textContent = "";
+
+        if (!silentSuccessSpeech) {
+          speakThai("บันทึกข้อมูลทั้งหมดเรียบร้อยแล้ว");
+        }
+        return true;
+      } catch (err) {
+        lastSendError = "การเชื่อมต่ออินเทอร์เน็ตขัดข้อง";
+        resArea.className = "error";
+        statusText.innerHTML = "❌ ส่งข้อมูลเข้า Google Sheet ไม่สำเร็จ";
+        nameText.textContent = "ข้อมูลยังถูกเก็บไว้ในเครื่องครบถ้วน กรุณากดส่งอีกครั้ง";
+        noText.textContent = "";
+        return false;
+      } finally {
+        isSendingBatch = false;
+        updateQueueUI();
+        if (!isCameraRunning) input.focus();
       }
     }
 
@@ -973,56 +1162,225 @@
       return res.json();
     }
 
-    // ==================== หน้าต่างกล้องสแกน QR Code เต็มจอ ====================
+    // ==================== ระบบกล้องสแกน QR Code แบบเต็มจอ (รองรับ Home Screen PWA 100%) ====================
     async function openFullscreenScanner() {
       ensureAudioUnlocked();
       unlockSpeech();
 
-      if (typeof Html5Qrcode === "undefined") {
-        alert("ไม่สามารถโหลดไลบรารีสแกน QR Code ได้ กรุณาตรวจสอบอินเทอร์เน็ต");
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        resArea.className = "error";
+        statusText.innerHTML = "❌ ไม่สามารถเข้าถึงกล้องได้";
+        nameText.textContent = "กรุณาเปิดผ่านลิงก์ GitHub Pages (HTTPS) โดยตรง ไม่ใช่ผ่านลิงก์ GAS";
+        noText.textContent = "";
         return;
       }
 
       const modal = document.getElementById("qrFullscreenModal");
+      const videoEl = document.getElementById("qrVideo");
+      const hintEl = document.getElementById("camEngineHint");
+
       modal.classList.add("open");
       modal.setAttribute("aria-hidden", "false");
       document.body.style.overflow = "hidden";
 
       resetCameraControlsUI();
       updateCamDbBadge();
+      hintEl.textContent = "⏳ กำลังเชื่อมต่อกล้อง...";
 
       try {
-        if (!html5QrCode) {
-          html5QrCode = new Html5Qrcode("qr-reader");
+        // เรียก getUserMedia ทันทีใน Event กดปุ่ม เพื่อให้ iOS/Android Home Screen อนุญาตสตรีมกล้องได้สมบูรณ์
+        try {
+          mediaStream = await navigator.mediaDevices.getUserMedia({
+            video: {
+              facingMode: { ideal: "environment" },
+              width: { ideal: 1280 },
+              height: { ideal: 720 }
+            },
+            audio: false
+          });
+        } catch (err1) {
+          try {
+            mediaStream = await navigator.mediaDevices.getUserMedia({
+              video: { facingMode: "environment" },
+              audio: false
+            });
+          } catch (err2) {
+            mediaStream = await navigator.mediaDevices.getUserMedia({
+              video: true,
+              audio: false
+            });
+          }
         }
 
-        const config = { fps: 12, disableFlip: false };
+        videoEl.srcObject = mediaStream;
+        videoEl.setAttribute("playsinline", "true");
+        videoEl.setAttribute("webkit-playsinline", "true");
+        videoEl.muted = true;
 
-        const onSuccess = (decodedText) => {
-          const code = decodedText.trim();
-          const now = Date.now();
-          if (code === lastScannedCode && (now - lastScannedTime) < 2500) return;
-          lastScannedCode = code;
-          lastScannedTime = now;
-          sendData(code, false);
-        };
+        await waitForVideoReady(videoEl);
+        await videoEl.play();
 
-        try {
-          await html5QrCode.start({ facingMode: "environment" }, config, onSuccess, () => {});
-        } catch (envErr) {
-          const cameras = await Html5Qrcode.getCameras();
-          if (!cameras || cameras.length === 0) throw new Error("ไม่พบกล้องในอุปกรณ์นี้");
-          await html5QrCode.start(cameras[0].id, config, onSuccess, () => {});
+        const tracks = mediaStream.getVideoTracks();
+        if (tracks && tracks.length > 0) {
+          activeVideoTrack = tracks[0];
+          initCameraHardwareCapabilities();
         }
 
         isCameraRunning = true;
-        setTimeout(() => initCameraHardwareCapabilities(), 350);
+        decodeFrameCounter = 0;
+        lastDecodeTick = 0;
+
+        const engineName = barcodeDetector ? "Native + jsQR" : "jsQR";
+        hintEl.textContent = `🟢 กำลังสแกน (${videoEl.videoWidth}×${videoEl.videoHeight} | ${engineName}) • แตะจอเพื่อโฟกัส`;
+
+        startQrDecodeLoop();
       } catch (err) {
         await closeFullscreenScanner();
         resArea.className = "error";
         statusText.innerHTML = "❌ เปิดกล้องไม่สำเร็จ";
-        nameText.textContent = "ต้องเปิดผ่านลิงก์ GitHub Pages (HTTPS) และอนุญาตสิทธิ์กล้อง";
-        noText.textContent = err.message || "";
+        nameText.textContent = "กรุณาอนุญาตสิทธิ์กล้อง และเปิดผ่านลิงก์ GitHub Pages (HTTPS)";
+        noText.textContent = err && err.message ? err.message : "";
+      }
+    }
+
+    function waitForVideoReady(videoEl) {
+      return new Promise((resolve) => {
+        if (videoEl.readyState >= 2 && videoEl.videoWidth > 0) {
+          resolve();
+          return;
+        }
+        let settled = false;
+        const done = () => {
+          if (settled) return;
+          settled = true;
+          videoEl.removeEventListener("loadedmetadata", done);
+          videoEl.removeEventListener("canplay", done);
+          resolve();
+        };
+        videoEl.addEventListener("loadedmetadata", done);
+        videoEl.addEventListener("canplay", done);
+        setTimeout(done, 1500);
+      });
+    }
+
+    function startQrDecodeLoop() {
+      if (!scanCanvas) {
+        scanCanvas = document.createElement("canvas");
+        scanCtx = scanCanvas.getContext("2d", { willReadFrequently: true });
+      }
+
+      const tick = (timestamp) => {
+        if (!isCameraRunning) return;
+        scanRafId = requestAnimationFrame(tick);
+
+        // ถอดรหัสประมาณ 12 เฟรมต่อวินาที (ลื่นและไม่กินแบต)
+        if (timestamp - lastDecodeTick < 80) return;
+        lastDecodeTick = timestamp;
+
+        const videoEl = document.getElementById("qrVideo");
+        if (!videoEl || videoEl.readyState < 2 || videoEl.videoWidth === 0 || videoEl.videoHeight === 0) {
+          return;
+        }
+
+        decodeCurrentVideoFrame(videoEl);
+      };
+
+      scanRafId = requestAnimationFrame(tick);
+    }
+
+    function decodeCurrentVideoFrame(videoEl) {
+      // ชั้นที่ 1: ใช้ Native BarcodeDetector หากเบราว์เซอร์รองรับ (เร็วมากบน Android Chrome PWA)
+      if (barcodeDetector && !isBarcodeDetectorBusy) {
+        isBarcodeDetectorBusy = true;
+        barcodeDetector.detect(videoEl)
+          .then((barcodes) => {
+            isBarcodeDetectorBusy = false;
+            if (!isCameraRunning) return;
+            if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
+              handleCameraDecodedText(barcodes[0].rawValue);
+            } else {
+              // หาก Native อ่านไม่เจอ ให้เสริมด้วย jsQR ทันที
+              runJsQrFallback(videoEl);
+            }
+          })
+          .catch(() => {
+            // หาก BarcodeDetector มีปัญหาในโหมด Standalone ให้ปิดและใช้ jsQR เต็มตัว
+            isBarcodeDetectorBusy = false;
+            barcodeDetector = null;
+            runJsQrFallback(videoEl);
+          });
+        return;
+      }
+
+      // ชั้นที่ 2: ใช้ jsQR (ทำงานได้ 100% บน iOS Safari Home Screen และทุกเบราว์เซอร์)
+      runJsQrFallback(videoEl);
+    }
+
+    function runJsQrFallback(videoEl) {
+      if (typeof jsQR !== "function" || !scanCanvas || !scanCtx) return;
+
+      const vw = videoEl.videoWidth;
+      const vh = videoEl.videoHeight;
+      if (!vw || !vh) return;
+
+      decodeFrameCounter++;
+      // สลับระหว่างสแกนกรอบกลางจอ (คมชัดสูงสำหรับ QR ขนาดเล็ก) กับสแกนเต็มเฟรม (จับ QR ขอบจอ)
+      const useCenterCrop = (decodeFrameCounter % 2 === 1);
+
+      let sx = 0, sy = 0, sw = vw, sh = vh;
+      if (useCenterCrop) {
+        const cropSize = Math.floor(Math.min(vw, vh) * 0.78);
+        sx = Math.floor((vw - cropSize) / 2);
+        sy = Math.floor((vh - cropSize) / 2);
+        sw = cropSize;
+        sh = cropSize;
+      }
+
+      const maxDim = useCenterCrop ? 520 : 640;
+      const scale = Math.min(1, maxDim / Math.max(sw, sh));
+      const dw = Math.max(1, Math.floor(sw * scale));
+      const dh = Math.max(1, Math.floor(sh * scale));
+
+      if (scanCanvas.width !== dw || scanCanvas.height !== dh) {
+        scanCanvas.width = dw;
+        scanCanvas.height = dh;
+      }
+
+      scanCtx.drawImage(videoEl, sx, sy, sw, sh, 0, 0, dw, dh);
+      const imageData = scanCtx.getImageData(0, 0, dw, dh);
+      const inversionMode = (decodeFrameCounter % 6 === 0) ? "attemptBoth" : "dontInvert";
+      const result = jsQR(imageData.data, dw, dh, { inversionAttempts: inversionMode });
+
+      if (result && result.data) {
+        handleCameraDecodedText(result.data);
+      }
+    }
+
+    function handleCameraDecodedText(rawText) {
+      const code = String(rawText || "").trim();
+      if (!code) return;
+
+      const now = Date.now();
+      // กันอ่านบัตรใบเดิมซ้ำรัวๆ ภายใน 2 วินาที (ถ้าเปลี่ยนเป็นคนอื่นอ่านได้ทันที 0ms)
+      if (code === lastScannedCode && (now - lastScannedTime) < 2000) return;
+      lastScannedCode = code;
+      lastScannedTime = now;
+
+      collectScannedCode(code);
+    }
+
+    async function handleCameraStageTap() {
+      const videoEl = document.getElementById("qrVideo");
+      if (videoEl && videoEl.paused) {
+        videoEl.play().catch(() => {});
+      }
+      if (activeVideoTrack && typeof activeVideoTrack.getCapabilities === "function") {
+        try {
+          const caps = activeVideoTrack.getCapabilities();
+          if (caps.focusMode && caps.focusMode.includes("continuous")) {
+            await activeVideoTrack.applyConstraints({ advanced: [{ focusMode: "continuous" }] });
+          }
+        } catch (e) {}
       }
     }
 
@@ -1045,21 +1403,16 @@
     }
 
     function initCameraHardwareCapabilities() {
-      const videoEl = document.querySelector("#qr-reader video");
-      if (!videoEl || !videoEl.srcObject) return;
-
-      videoEl.setAttribute("playsinline", "true");
-      videoEl.setAttribute("webkit-playsinline", "true");
-      videoEl.muted = true;
-      videoEl.play().catch(() => {});
-
-      const tracks = videoEl.srcObject.getVideoTracks();
-      if (!tracks || tracks.length === 0) return;
-      activeVideoTrack = tracks[0];
+      if (!activeVideoTrack) return;
 
       const caps = (typeof activeVideoTrack.getCapabilities === "function")
         ? activeVideoTrack.getCapabilities()
         : {};
+
+      // เปิดโฟกัสอัตโนมัติแบบต่อเนื่องถ้ากล้องรองรับ
+      if (caps.focusMode && Array.isArray(caps.focusMode) && caps.focusMode.includes("continuous")) {
+        activeVideoTrack.applyConstraints({ advanced: [{ focusMode: "continuous" }] }).catch(() => {});
+      }
 
       torchSupported = Boolean(caps.torch);
       document.getElementById("torchBtn").style.opacity = torchSupported ? "1" : "0.55";
@@ -1120,31 +1473,42 @@
     }
 
     async function closeFullscreenScanner() {
+      isCameraRunning = false;
+      if (scanRafId) {
+        cancelAnimationFrame(scanRafId);
+        scanRafId = null;
+      }
+
       if (activeVideoTrack && isTorchOn) {
         try { await activeVideoTrack.applyConstraints({ advanced: [{ torch: false }] }); } catch (e) {}
       }
-      if (html5QrCode && isCameraRunning) {
+
+      if (mediaStream) {
         try {
-          await html5QrCode.stop();
-          await html5QrCode.clear();
+          mediaStream.getTracks().forEach(t => t.stop());
         } catch (e) {}
+        mediaStream = null;
       }
-      isCameraRunning = false;
+
+      const videoEl = document.getElementById("qrVideo");
+      if (videoEl) {
+        videoEl.pause();
+        videoEl.srcObject = null;
+      }
+
       activeVideoTrack = null;
       isTorchOn = false;
+      isBarcodeDetectorBusy = false;
 
       const modal = document.getElementById("qrFullscreenModal");
       modal.classList.remove("open");
       modal.setAttribute("aria-hidden", "true");
       document.body.style.overflow = "";
 
-      // ปิดกล้องแล้วดันข้อมูลที่ค้างในคิวส่งเข้า Google Sheet ทันที
-      if (scanQueue.length > 0) {
-        flushScanQueue(false);
-      }
+      input.focus();
     }
 
-    // ==================== ซิงค์ข้อมูลไปเว็บโรงเรียนทั้งห้อง ====================
+    // ==================== ส่งข้อมูลที่เก็บไว้เข้า Sheet แล้วซิงค์ไปเว็บโรงเรียนทั้งห้อง ====================
     async function syncAllToSchoolWeb() {
       ensureAudioUnlocked();
       unlockSpeech();
@@ -1152,28 +1516,19 @@
       syncBtn.disabled = true;
       syncArea.className = "pending";
 
-      // 1. ดันคิวที่ค้างส่งทั้งหมดเข้า Google Sheet ให้ครบก่อนซิงค์เว็บโรงเรียน
-      if (scanQueue.length > 0 || isFlushing) {
-        syncBtn.textContent = "⏳ กำลังส่งข้อมูลค้างเข้า Sheet ก่อนซิงค์...";
-        syncTitle.textContent = "⏳ กำลังบันทึกข้อมูลค้างส่งลง Google Sheet...";
-        syncDetail.textContent = "รอให้ข้อมูลทุกคนเข้าชีทครบถ้วนก่อนซิงค์ไปเว็บโรงเรียน";
+      // 1. หากมีรายการรอส่งในเครื่อง ให้ส่งรวดเดียวเข้า Google Sheet ให้ครบก่อน
+      if (scanQueue.length > 0) {
+        syncBtn.textContent = `⏳ กำลังส่งข้อมูล ${scanQueue.length} คน เข้า Sheet...`;
+        syncTitle.textContent = `⏳ กำลังส่งข้อมูลที่เก็บไว้ (${scanQueue.length} คน) เข้า Google Sheet...`;
+        syncDetail.textContent = "รอให้ข้อมูลทุกคนเข้าชีทครบก่อนเริ่มซิงค์ไปเว็บโรงเรียน";
 
-        let guard = 0;
-        while ((scanQueue.length > 0 || isFlushing) && guard < 15) {
-          if (!isFlushing && scanQueue.length > 0) {
-            await flushScanQueue(false);
-          } else {
-            await new Promise(r => setTimeout(r, 600));
-          }
-          guard++;
-        }
-
-        if (scanQueue.length > 0) {
+        const ok = await sendAllPendingToSheet(true);
+        if (!ok || scanQueue.length > 0) {
           syncArea.className = "error";
-          syncTitle.textContent = "❌ ยังมีข้อมูลค้างส่งเข้า Google Sheet";
-          syncDetail.textContent = `เหลือค้างส่ง ${scanQueue.length} คน กรุณากดปุ่ม "ส่งข้อมูลค้างส่งทันที" ก่อนซิงค์เว็บโรงเรียน`;
+          syncTitle.textContent = "❌ ส่งข้อมูลเข้า Google Sheet ไม่สำเร็จ";
+          syncDetail.textContent = `ยังมีข้อมูลค้างอยู่ในเครื่อง ${scanQueue.length} คน กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่`;
           syncBtn.disabled = false;
-          syncBtn.textContent = "🌐 ซิงค์เช็คชื่อวันนี้ไปเว็บโรงเรียน (ทั้งห้อง)";
+          syncBtn.textContent = "🌐 ส่งเข้า Sheet + ซิงค์ไปเว็บโรงเรียน (ทั้งห้อง)";
           return;
         }
       }
@@ -1203,7 +1558,7 @@
           syncArea.className = "success";
           syncTitle.textContent = "✅ ซิงค์เช็คชื่อวันนี้ไปเว็บโรงเรียน (ทั้งห้อง) เรียบร้อยแล้ว";
           syncDetail.textContent = res.detail || "";
-          speakThai("บันทึกสำเร็จเรียบร้อย");
+          speakThai("บันทึกและซิงค์ข้อมูลสำเร็จเรียบร้อย");
         } else {
           syncArea.className = "error";
           syncTitle.textContent = "❌ ซิงค์ข้อมูลไม่สำเร็จ";
@@ -1215,7 +1570,7 @@
         syncDetail.textContent = "ไม่สามารถติดต่อเซิร์ฟเวอร์ได้ กรุณากดซิงค์ใหม่อีกครั้ง";
       } finally {
         syncBtn.disabled = false;
-        syncBtn.textContent = "🌐 ซิงค์เช็คชื่อวันนี้ไปเว็บโรงเรียน (ทั้งห้อง)";
+        syncBtn.textContent = "🌐 ส่งเข้า Sheet + ซิงค์ไปเว็บโรงเรียน (ทั้งห้อง)";
       }
     }
   </script>
